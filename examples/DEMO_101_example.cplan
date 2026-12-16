@@ -1,0 +1,381 @@
+{
+ "app": "course-planner",
+ "version": 2,
+ "savedAt": "2026-12-16T00:00:00Z",
+ "course": "DEMO_101 example",
+ "rowColorBy": "ptype",
+ "lprops": [
+  {
+   "id": "punit",
+   "name": "Unit",
+   "type": "select",
+   "opts": [
+    "Foundations",
+    "Populations",
+    "Communities"
+   ],
+   "colors": {
+    "Foundations": "blue",
+    "Populations": "green",
+    "Communities": "purple"
+   }
+  },
+  {
+   "id": "ptype",
+   "name": "Session",
+   "type": "select",
+   "opts": [
+    "Lecture",
+    "Review",
+    "Exam"
+   ],
+   "colors": {
+    "Review": "yellow",
+    "Exam": "red"
+   }
+  },
+  {
+   "id": "pdue",
+   "name": "Due",
+   "type": "text",
+   "opts": [],
+   "colors": {}
+  }
+ ],
+ "tprops": [
+  {
+   "id": "text",
+   "name": "Textbook reading",
+   "type": "text",
+   "card": true
+  },
+  {
+   "id": "lab",
+   "name": "Lab manual",
+   "type": "text"
+  },
+  {
+   "id": "readings",
+   "name": "Other readings",
+   "type": "longtext"
+  },
+  {
+   "id": "links",
+   "name": "Links",
+   "type": "links"
+  },
+  {
+   "id": "notes",
+   "name": "Notes",
+   "type": "longtext"
+  },
+  {
+   "id": "fslides",
+   "name": "Slides ready",
+   "type": "checkbox"
+  }
+ ],
+ "lectures": [
+  {
+   "id": "l1",
+   "date": "2027-01-12",
+   "start": "09:30",
+   "end": "10:45",
+   "loc": "Room 100",
+   "title": "Course introduction",
+   "props": {
+    "punit": "Foundations",
+    "ptype": "Lecture",
+    "pdue": ""
+   }
+  },
+  {
+   "id": "l2",
+   "date": "2027-01-14",
+   "start": "09:30",
+   "end": "10:45",
+   "loc": "Room 100",
+   "title": "How science works",
+   "props": {
+    "punit": "Foundations",
+    "ptype": "Lecture",
+    "pdue": ""
+   }
+  },
+  {
+   "id": "l3",
+   "date": "2027-01-19",
+   "start": "09:30",
+   "end": "10:45",
+   "loc": "Room 100",
+   "title": "Natural selection",
+   "props": {
+    "punit": "Foundations",
+    "ptype": "Lecture",
+    "pdue": ""
+   }
+  },
+  {
+   "id": "l4",
+   "date": "2027-01-21",
+   "start": "09:30",
+   "end": "10:45",
+   "loc": "Room 100",
+   "title": "Natural selection, continued",
+   "props": {
+    "punit": "Foundations",
+    "ptype": "Lecture",
+    "pdue": "Problem set 1"
+   }
+  },
+  {
+   "id": "l5",
+   "date": "2027-01-26",
+   "start": "09:30",
+   "end": "10:45",
+   "loc": "Room 100",
+   "title": "Population growth",
+   "props": {
+    "punit": "Populations",
+    "ptype": "Lecture",
+    "pdue": ""
+   }
+  },
+  {
+   "id": "l6",
+   "date": "2027-01-28",
+   "start": "09:30",
+   "end": "10:45",
+   "loc": "Room 100",
+   "title": "Species interactions",
+   "props": {
+    "punit": "Populations",
+    "ptype": "Lecture",
+    "pdue": ""
+   }
+  },
+  {
+   "id": "l7",
+   "date": "2027-02-02",
+   "start": "09:30",
+   "end": "10:45",
+   "loc": "Room 100",
+   "title": "Review",
+   "props": {
+    "punit": "Populations",
+    "ptype": "Review",
+    "pdue": ""
+   }
+  },
+  {
+   "id": "l8",
+   "date": "2027-02-04",
+   "start": "09:30",
+   "end": "10:45",
+   "loc": "Room 100",
+   "title": "Midterm 1",
+   "props": {
+    "punit": "",
+    "ptype": "Exam",
+    "pdue": ""
+   }
+  }
+ ],
+ "topics": [
+  {
+   "id": "t1",
+   "name": "Syllabus and expectations",
+   "color": "grey",
+   "props": {
+    "text": "",
+    "lab": "",
+    "readings": "",
+    "links": "",
+    "notes": "",
+    "fslides": true
+   },
+   "parts": [
+    {
+     "id": "a",
+     "lectureId": "l1",
+     "order": 1024,
+     "note": ""
+    }
+   ]
+  },
+  {
+   "id": "t2",
+   "name": "What is ecology and evolution?",
+   "color": "blue",
+   "props": {
+    "text": "Ch. 1, pp. 1–18",
+    "lab": "",
+    "readings": "",
+    "links": "",
+    "notes": "",
+    "fslides": true
+   },
+   "parts": [
+    {
+     "id": "a",
+     "lectureId": "l1",
+     "order": 2048,
+     "note": ""
+    }
+   ]
+  },
+  {
+   "id": "t3",
+   "name": "Hypotheses and experiments",
+   "color": "blue",
+   "props": {
+    "text": "Ch. 2, pp. 19–40",
+    "lab": "Lab 1",
+    "readings": "",
+    "links": "",
+    "notes": "",
+    "fslides": true
+   },
+   "parts": [
+    {
+     "id": "a",
+     "lectureId": "l2",
+     "order": 1024,
+     "note": ""
+    }
+   ]
+  },
+  {
+   "id": "t4",
+   "name": "Natural selection",
+   "color": "orange",
+   "props": {
+    "text": "Ch. 3",
+    "lab": "",
+    "readings": "",
+    "links": "",
+    "notes": "",
+    "fslides": false
+   },
+   "parts": [
+    {
+     "id": "a",
+     "lectureId": "l3",
+     "order": 1024,
+     "note": "pp. 41–55"
+    },
+    {
+     "id": "b",
+     "lectureId": "l4",
+     "order": 1024,
+     "note": "pp. 56–70"
+    }
+   ]
+  },
+  {
+   "id": "t5",
+   "name": "Mutation and recombination",
+   "color": "orange",
+   "props": {
+    "text": "Ch. 4, pp. 71–92",
+    "lab": "Lab 2",
+    "readings": "",
+    "links": "",
+    "notes": "",
+    "fslides": false
+   },
+   "parts": [
+    {
+     "id": "a",
+     "lectureId": "l4",
+     "order": 2048,
+     "note": ""
+    }
+   ]
+  },
+  {
+   "id": "t6",
+   "name": "Exponential and logistic growth",
+   "color": "green",
+   "props": {
+    "text": "Ch. 8, pp. 160–182",
+    "lab": "",
+    "readings": "",
+    "links": "",
+    "notes": "",
+    "fslides": false
+   },
+   "parts": [
+    {
+     "id": "a",
+     "lectureId": "l5",
+     "order": 1024,
+     "note": ""
+    }
+   ]
+  },
+  {
+   "id": "t7",
+   "name": "Competition",
+   "color": "teal",
+   "props": {
+    "text": "Ch. 10, pp. 210–230",
+    "lab": "",
+    "readings": "",
+    "links": "",
+    "notes": "",
+    "fslides": false
+   },
+   "parts": [
+    {
+     "id": "a",
+     "lectureId": null,
+     "order": 1024,
+     "note": ""
+    }
+   ]
+  },
+  {
+   "id": "t8",
+   "name": "Predation and herbivory",
+   "color": "teal",
+   "props": {
+    "text": "Ch. 11, pp. 231–250",
+    "lab": "",
+    "readings": "",
+    "links": "",
+    "notes": "",
+    "fslides": false
+   },
+   "parts": [
+    {
+     "id": "a",
+     "lectureId": null,
+     "order": 2048,
+     "note": ""
+    }
+   ]
+  },
+  {
+   "id": "t9",
+   "name": "Mutualism",
+   "color": "teal",
+   "props": {
+    "text": "Ch. 12, pp. 251–266",
+    "lab": "",
+    "readings": "",
+    "links": "",
+    "notes": "",
+    "fslides": false
+   },
+   "parts": [
+    {
+     "id": "a",
+     "lectureId": null,
+     "order": 3072,
+     "note": ""
+    }
+   ]
+  }
+ ]
+}

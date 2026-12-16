@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Course planner</title>
+<meta name="description" content="Plan a course: lecture dates from your calendar, a topic library with readings, drag-and-drop topics onto lectures, and syllabus export to Excel or PDF. Your data stays in .cplan files on your own computer.">
+<meta name="theme-color" content="#111111">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f1f1f1);--mute:light-dark(#6b6b6b,#9a9a9a);--line:light-dark(#e4e4e4,#2a2a2a);--soft:light-dark(#f4f4f4,#1a1a1a);--red:#e4002b;--chip:light-dark(#fff,#161616)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--ink);background:transparent;padding:9px 14px;min-height:44px;border-radius:0;font-weight:600}
+button.pri{background:var(--ink);color:var(--bg)}button.ghost{border-color:var(--line)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--red);outline-offset:1px}
+input,select,textarea{font-size:16px;background:var(--bg);border:1px solid var(--line);padding:8px 10px;border-radius:0;width:100%}
+.scroll{overflow-x:auto}.muted{color:var(--mute)}small{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{border-top:8px solid var(--ink);padding:20px clamp(16px,3vw,32px) 14px;display:flex;flex-wrap:wrap;gap:14px 24px;align-items:end;justify-content:space-between}
+#course{font-stretch:112%;font-weight:800;font-size:clamp(30px,5vw,48px);line-height:1.05;border:0;padding:0;background:none;width:auto;field-sizing:content;min-width:8ch;max-width:100%}
+#course::placeholder{color:var(--mute)}
+.sub{display:flex;gap:12px;align-items:center;font-size:14px;color:var(--mute);margin-top:6px}
+#status::before{content:"";display:inline-block;width:8px;height:8px;background:var(--red);margin-right:6px;vertical-align:1px}
+#status.ok::before{background:#2a8a4a}
+.tools{display:flex;flex-wrap:wrap;gap:8px}
+.sub label{display:flex;gap:6px;align-items:center;cursor:pointer}.sub label input{width:16px;height:16px;accent-color:var(--red)}
+.filebar{display:flex;flex-wrap:wrap;gap:6px;padding:0 clamp(16px,3vw,32px) 12px}
+.filebar button{min-height:38px;padding:6px 12px;font-size:14px;border-color:var(--line)}
+body.nofile .app,body.nofile .tools,body.nofile #course,body.nofile .sub label,body.nofile #fSave,body.nofile #fSaveAs{display:none}
+#appname{display:none;font-stretch:112%;font-weight:800;font-size:clamp(30px,5vw,48px);line-height:1.05;margin:0}body.nofile #appname{display:block}
+#start{display:none;padding:28px clamp(16px,3vw,32px) 60px;border-top:3px solid var(--ink);max-width:760px}
+body.nofile #start{display:block}
+#start h2{font-stretch:112%;font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0 0 10px}
+#start .row{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}
+.recent{list-style:none;padding:0;margin:8px 0 0;border-top:1px solid var(--ink)}
+.recent li{border-bottom:1px solid var(--line)}
+.recent button{border:0;width:100%;text-align:left;font-weight:600;display:flex;justify-content:space-between;gap:12px}
+.recent small{font-weight:400}
+.restore{background:var(--soft);border-left:3px solid var(--red);padding:12px 14px;margin:18px 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+body.over::after{content:"Drop a .cplan file to open it";position:fixed;inset:12px;border:3px dashed var(--red);display:grid;place-items:center;font-size:24px;font-weight:800;background:color-mix(in srgb,var(--bg) 85%,transparent);z-index:40}
+</style>
+<header>
+  <div>
+    <h1 id="appname">Course planner</h1>
+    <input id="course" aria-label="Course code" placeholder="Course code">
+    <div class="sub"><span id="status">No course open</span><span id="count"></span><label id="autoWrap" hidden><input type="checkbox" id="auto">Autosave</label></div>
+  </div>
+  <div class="tools">
+    <button id="bImport" class="pri">Import dates</button>
+    <button id="bAdd">+ Lecture</button>
+    <button id="bCols">Columns &amp; fields</button>
+    <button id="bExport">Export</button>
+    <button id="bUndo" class="ghost" title="Undo (Ctrl/Cmd+Z)">Undo</button>
+  </div>
+</header>
+<nav class="filebar" aria-label="File">
+  <button id="fOpen">Open…</button>
+  <button id="fSave" title="Ctrl/Cmd+S">Save</button>
+  <button id="fSaveAs">Save as…</button>
+  <button id="fNew">New course…</button>
+  <button id="fRecent">Recent</button>
+  <input type="file" id="fileIn" accept=".cplan,.json,application/json" hidden>
+</nav>
+<section id="start" aria-label="Start">
+  <h2>Open a course</h2>
+  <p class="muted">Each course is one <b>.cplan</b> file. Keep them anywhere, such as a Dropbox folder. Nothing is uploaded: the file stays on your computer.</p>
+  <div id="restoreBox"></div>
+  <div class="row"><button class="pri" id="sOpen">Open course file…</button><button id="sNew">New course…</button><button class="ghost" id="sDemo">Try the example course</button></div>
+  <div id="startRecent"></div>
+  <p class="muted" style="font-size:14px;margin-top:22px">Tip: you can also drag a .cplan file onto this window. After installing this page as an app in Chrome or Edge, double-clicking a .cplan file opens it here.</p>
+</section>
+
+<style>
+.app{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:0;border-top:3px solid var(--ink)}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}#lib{border-left:0;border-top:3px solid var(--ink)}}
+#sched{padding:0 0 40px}
+table{border-collapse:collapse;width:100%}
+th{font-size:13px;font-weight:700;text-align:left;padding:10px 8px;border-bottom:1px solid var(--ink);white-space:nowrap;color:var(--mute)}
+td{border-bottom:1px solid var(--line);padding:8px;vertical-align:top}
+td.n{font-stretch:112%;font-weight:800;font-size:28px;line-height:1;padding:12px 8px 8px clamp(16px,3vw,32px);width:1%}
+td.wk{font-size:13px;color:var(--mute);padding-top:14px;width:1%}
+td input{border-color:transparent;padding:6px 6px;background:transparent}
+td input:hover{border-color:var(--line)}
+td input[type=checkbox]{width:22px;height:22px;margin:9px 6px;accent-color:var(--red)}
+td.dt{width:150px;min-width:150px}td.dt small{display:block;padding:0 6px}
+td.ttl{min-width:220px}td.ttl input{font-weight:700}
+td.pc{min-width:130px}
+td.tp{min-width:280px;width:40%}
+td.act{width:1%}
+.x{border:0;min-height:36px;padding:4px 10px;color:var(--mute);font-size:20px;font-weight:400;opacity:.35}
+tr:hover .x,.x:focus-visible{opacity:1}
+tr.rc td{background:color-mix(in srgb,var(--rc) 11%,var(--bg))}
+.chip[data-c]{border-left-color:var(--c);background:color-mix(in srgb,var(--c) 13%,var(--chip))}
+.chip.hit{outline:2px solid var(--red);outline-offset:1px}
+.drop{min-height:44px;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;padding:3px;border:1px dashed transparent}
+body.dragging .drop{border-color:var(--line);background:var(--soft)}
+.chip{background:var(--chip);border:1px solid var(--line);border-left:3px solid var(--ink);padding:6px 10px;cursor:grab;user-select:none;font-size:15px;line-height:1.25;max-width:100%;touch-action:manipulation}
+.chip:hover{border-color:var(--ink)}
+.chip b{font-weight:600;display:block}.chip small{display:block}
+.chip.dim{opacity:.35}
+.sortable-ghost{opacity:.3}.sortable-chosen{box-shadow:0 6px 18px rgb(0 0 0/.18)}
+.empty{padding:48px clamp(16px,3vw,32px);max-width:620px}
+.empty h2{font-stretch:112%;font-size:32px;line-height:1.05;margin:0 0 10px}
+</style>
+<main class="app">
+  <section id="sched" class="scroll" aria-label="Lecture schedule">
+    <table>
+      <thead><tr id="headrow"></tr></thead>
+      <tbody id="rows"><tr><td colspan="6" class="muted" style="padding:32px">Loading your schedule…</td></tr></tbody>
+    </table>
+    <div id="emptyMsg"></div>
+  </section>
+
+<style>
+#lib{border-left:1px solid var(--line);padding:16px clamp(16px,2vw,22px) 40px;background:var(--soft)}
+#lib h2{font-size:20px;margin:0 0 2px;font-stretch:112%}
+.add{display:flex;gap:6px;margin:12px 0 8px;align-items:flex-start}
+.add textarea{resize:vertical;min-height:44px;height:44px}
+#libList{min-height:120px;flex-direction:column;flex-wrap:nowrap;background:var(--bg);border:1px dashed var(--line);padding:8px;margin-top:10px}
+#libList .chip{width:100%}
+#libHint{font-size:13px;color:var(--mute);margin:6px 0 0}
+</style>
+  <aside id="lib" aria-label="Topic library">
+    <h2>Topics</h2>
+    <small id="libCount"></small>
+    <div class="add">
+      <textarea id="newTopic" aria-label="New topic names, one per line" placeholder="New topic (paste several, one per line)"></textarea>
+      <button id="bNewTopic" class="pri">Add</button>
+    </div>
+    <input id="search" type="search" placeholder="Search all topics" aria-label="Search topics">
+    <div id="libList" class="drop" data-lec=""></div>
+    <p id="libHint">Unassigned topics. Drag cards onto a lecture row, or back here. Click a card for its details.</p>
+  </aside>
+</main>
+
+<style>
+#veil{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;z-index:20}
+#veil.on{display:block}
+#modal{position:fixed;inset:5vh 50% auto auto;transform:translateX(50%);width:min(760px,94vw);max-height:90vh;overflow:auto;background:var(--bg);border-top:8px solid var(--ink);padding:22px clamp(16px,3vw,28px);z-index:24;display:none;box-shadow:0 10px 40px rgb(0 0 0/.25)}
+#modal.on{display:block}
+#modal h2{font-stretch:112%;font-size:30px;line-height:1.05;margin:0 0 6px}
+#modal h3{font-size:15px;margin:20px 0 8px;border-bottom:1px solid var(--ink);padding-bottom:4px}
+.row-end{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:10px}
+label.f{display:block;font-size:13px;color:var(--mute);font-weight:600}
+label.f>*{margin-top:4px;color:var(--ink);font-weight:400}
+.prow{border:1px solid var(--line);padding:8px;margin-bottom:8px}
+.pmain{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.4fr) 40px 40px 40px;gap:6px;align-items:center}
+.pmain .x{opacity:1;min-height:40px;padding:4px}
+@media(max-width:600px){.pmain{grid-template-columns:minmax(0,1fr) 40px 40px 40px}.pmain select{grid-column:1/-1;grid-row:2}}
+.cardchk{display:inline-flex;gap:6px;align-items:center;font-size:14px;margin-top:6px;min-height:32px}.cardchk input{width:16px;height:16px;accent-color:var(--red)}
+.opts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+.opt{display:flex;gap:4px;align-items:center;border-left:4px solid var(--oc,var(--line));padding-left:4px}
+.opt input{width:9em;padding:6px}.opt select{width:auto;padding:6px}
+.opts .ghost{min-height:36px;padding:4px 10px}
+.ticks{display:flex;flex-wrap:wrap;gap:4px 14px}
+.ticks label{display:flex;gap:6px;align-items:center;min-height:36px;font-size:15px}
+.ticks input{width:18px;height:18px;accent-color:var(--red)}
+.occ{max-height:260px;overflow:auto;border:1px solid var(--line);margin-top:8px}
+.occ label{display:grid;grid-template-columns:24px 130px 110px minmax(0,1fr);gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);font-size:14px;align-items:center}
+.occ label.dup{color:var(--mute)}
+.drop-file{border:2px dashed var(--line);padding:22px;text-align:center;margin-top:10px}
+.drop-file.over{border-color:var(--red)}
+.prev{max-height:300px;overflow:auto;border:1px solid var(--line);margin-top:10px}
+.prev table{font-size:13px}.prev td,.prev th{white-space:pre-line;padding:6px 8px;vertical-align:top}
+.tabs{display:flex;gap:0;margin:12px 0 4px;border-bottom:1px solid var(--ink)}
+.tabs button{border:0;border-bottom:3px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected=true]{border-bottom-color:var(--red)}
+details{margin-top:10px;font-size:14px}summary{cursor:pointer;font-weight:600;min-height:32px}
+details ol{padding-left:20px;margin:6px 0}
+</style>
+<div id="veil"></div>
+<div id="modal" role="dialog" aria-modal="true"></div>
+
+<style>
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(440px,100vw);background:var(--bg);border-left:3px solid var(--ink);z-index:22;transform:translateX(105%);transition:transform .18s;overflow:auto;padding:18px 22px 40px}
+#drawer.on{transform:none}
+#drawer .dname{font-stretch:112%;font-weight:800;font-size:28px;line-height:1.1;border:0;border-bottom:1px solid var(--line);padding:4px 0}
+#drawer label.f{margin-top:14px}
+#drawer textarea{min-height:76px;resize:vertical}
+.sw{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
+.sw button{width:30px;height:30px;min-height:30px;padding:0;border:2px solid var(--bg);outline:1px solid var(--line);background:var(--c,transparent)}
+.sw button[aria-pressed=true]{outline:3px solid var(--ink)}
+.sw button.none{background:linear-gradient(135deg,transparent 45%,var(--red) 45% 55%,transparent 55%)}
+.dh{font-size:13px;color:var(--mute);margin:16px 0 6px;font-weight:700}
+.part{display:grid;grid-template-columns:auto minmax(0,1fr) 40px;gap:6px;align-items:center;margin-bottom:6px}
+.part input{grid-column:1/3}.part.one{grid-template-columns:minmax(0,1fr)}
+.part b{font-size:13px;color:var(--mute)}
+.pbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.pbtns button{min-height:36px;padding:4px 10px;font-size:14px}
+.links a{display:block;color:var(--red);overflow-wrap:anywhere;font-size:14px;padding:2px 0}
+.dtop{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;font-size:14px;z-index:30;display:none;max-width:90vw}
+#toast.on{display:block}
+</style>
+<aside id="drawer" aria-label="Topic details"></aside>
+<div id="toast" role="status"></div>
+<div id="dls" hidden></div>
+
+<script src="lib/Sortable.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone=o=>o==null?null:JSON.parse(JSON.stringify(o));
+const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const hm=d=>pad(d.getHours())+':'+pad(d.getMinutes());
+const pd=s=>{const[y,m,d]=(s||'').split('-').map(Number);return y?new Date(y,m-1,d):null};
+const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fdate=s=>{const d=pd(s);return d?DAYS[d.getDay()]+', '+MON[d.getMonth()]+' '+d.getDate():''};
+const t12=t=>{if(!t)return'';let[h,m]=t.split(':').map(Number);const a=h>=12?'pm':'am';h=h%12||12;return h+(m?':'+pad(m):'')+a};
+const ftime=l=>l.start?t12(l.start)+(l.end?'–'+t12(l.end):''):'';
+const TYPES=[['text','Text'],['longtext','Long text'],['links','Links (one per line)'],['select','Tag / select'],['number','Number'],['checkbox','Checkbox'],['date','Date'],['url','Single link']];
+const COLORS={grey:'#8a8a8a',red:'#e03131',orange:'#f08c00',yellow:'#e8b500',green:'#2f9e44',teal:'#0c8599',blue:'#1c7ed6',purple:'#7048e8',pink:'#d6336c',brown:'#8d5b3a'};
+const CN=Object.keys(COLORS);
+const tint=(k,a=.25)=>{const h=COLORS[k];if(!h)return null;const n=parseInt(h.slice(1),16),m=c=>Math.round(255-(255-c)*a);return[m(n>>16),m(n>>8&255),m(n&255)]};
+const hex=rgb=>rgb.map(c=>c.toString(16).padStart(2,'0')).join('').toUpperCase();
+const DEF_T=()=>[{id:'text',name:'Textbook reading',type:'text',card:true},{id:'readings',name:'Other readings',type:'longtext'},{id:'links',name:'Links',type:'links'},{id:'notes',name:'Notes',type:'longtext'}];
+const blank=()=>({course:'',lprops:[],tprops:DEF_T(),rowColorBy:''});
+const VERSION=2;
+
+const S={cfg:blank(),lectures:new Map(),topics:new Map()};
+const F={open:false,handle:null,name:'',rid:null,dirty:false,saving:false};
+let U=[],pend=false,dragging=false,sorts=[],autoT=null;
+const canFS='showSaveFilePicker' in window;
+let auto=false;try{auto=localStorage.getItem('cp-auto')==='1'}catch{}
+
+function toast(m,ms=2600){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),ms)}
+function status(){const s=$('#status');
+  if(!F.open){s.textContent='No course open';s.className='';document.title='Course planner';return}
+  const nm=F.name||'Not saved to a file yet';
+  s.textContent=nm+(F.saving?' · Saving…':F.dirty?' · Unsaved changes':' · Saved');s.className=F.dirty||F.saving?'':'ok';
+  document.title=(F.dirty?'• ':'')+(S.cfg.course||F.name||'Untitled')+' · Course planner'}
+
+/* ---------- data layer (in memory, saved to .cplan files) ---------- */
+const getD=(c,id)=>c==='config'?S.cfg:S[c].get(id);
+function setLocal(c,id,d){if(c==='config')S.cfg=d||blank();else d?S[c].set(id,d):S[c].delete(id)}
+function write(){F.dirty=true;saveDraft();status();
+  if(auto&&F.handle){clearTimeout(autoT);autoT=setTimeout(autoSave,1500)}}
+function group(){const g=[];U.push(g);if(U.length>60)U.shift();return g}
+function put(c,id,d,g=group()){g.push([c,id,clone(getD(c,id))]);setLocal(c,id,d);write()}
+function del(c,id,g=group()){g.push([c,id,clone(getD(c,id))]);setLocal(c,id,null);write()}
+function putTopic(id,fn,g){const cur=S.topics.get(id);if(!cur)return;const n=clone(cur);fn(n);if(JSON.stringify(n)!==JSON.stringify(cur))put('topics',id,n,g)}
+function undo(){let g;while((g=U.pop())&&!g.length);if(!g){toast('Nothing to undo');return}
+  for(const[c,id,b]of g.reverse()){setLocal(c,id,b);write()}render(true);if(openId)openId&&S.topics.has(openId)?openDrawer(openId):closeDrawer();toast('Undone')}
+
+/* ---------- derived ---------- */
+const lectures=()=>[...S.lectures.entries()].map(([id,l])=>({id,...l})).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9')||(a.start||'').localeCompare(b.start||'')||a.id.localeCompare(b.id));
+const topicArr=()=>[...S.topics.entries()].map(([id,t])=>({id,...t}));
+const validLec=id=>id&&S.lectures.has(id)?id:null;
+let rankOf=new Map();
+const rank=p=>{const l=validLec(p.lectureId);return l&&rankOf.has(l)?rankOf.get(l):1e9};
+/* every placed card: {t: topic, p: part, lec} */
+function placements(){const out=[];for(const t of topicArr())for(const p of t.parts||[])out.push({t,p,lec:validLec(p.lectureId)});return out}
+function byLecture(){const m=new Map();for(const x of placements()){const k=x.lec||'';if(!m.has(k))m.set(k,[]);m.get(k).push(x)}
+  for(const a of m.values())a.sort((a,b)=>(a.p.order||0)-(b.p.order||0));return m}
+const partsIn=lec=>byLecture().get(lec||'')||[];
+const maxOrder=lec=>Math.max(0,...partsIn(lec).map(x=>x.p.order||0));
+function partLabel(t,p){const ps=t.parts||[];if(ps.length<2)return'';const s=[...ps].sort((a,b)=>rank(a)-rank(b)||(a.order||0)-(b.order||0));return' ('+(s.indexOf(ps.find(x=>x.id===p.id))+1)+'/'+ps.length+')'}
+function weekOf(ls){const f=ls.find(l=>l.date);if(!f)return()=>'';const m0=pd(f.date);m0.setDate(m0.getDate()-((m0.getDay()+6)%7));
+  return s=>{const d=pd(s);if(!d)return'';d.setDate(d.getDate()-((d.getDay()+6)%7));return Math.round((d-m0)/864e5/7)+1}}
+const optColor=(p,v)=>p&&p.type==='select'&&v?p.colors?.[v]||'':'';
+
+/* ---------- property cells ---------- */
+function cell(p,v,key,big){const k='data-k="'+esc(key)+'"',a=`aria-label="${esc(p.name)}"`;v=v??'';
+  switch(p.type){
+    case'checkbox':return`<input type="checkbox" class="f" ${k} ${v?'checked':''} ${a}>`;
+    case'number':return`<input type="number" class="f" ${k} value="${esc(v)}" ${a}>`;
+    case'date':return`<input type="date" class="f" ${k} value="${esc(v)}" ${a}>`;
+    case'select':{const c=optColor(p,v);return`<input class="f" list="dl-${esc(p.id)}" ${k} value="${esc(v)}" ${a}${c?` style="background:color-mix(in srgb,${COLORS[c]} 24%,var(--bg))"`:''}>`}
+    case'url':return`<input type="url" class="f" ${k} value="${esc(v)}" placeholder="https://" ${a}>`;
+    case'longtext':case'links':if(big)return`<textarea class="f" ${k} ${a} ${p.type==='links'?'placeholder="https://…"':''}>${esc(v)}</textarea>`;
+    default:return`<input class="f" ${k} value="${esc(v)}" ${a}${p.id==='text'&&big?' placeholder="e.g. Ch. 4, pp. 112–130"':''}>`}}
+const readF=el=>el.type==='checkbox'?el.checked:el.value;
+function datalists(){const out=[];for(const[props,coll]of[[S.cfg.lprops,S.lectures],[S.cfg.tprops,S.topics]])
+  for(const p of props.filter(p=>p.type==='select')){const vals=new Set((p.opts||[]).filter(Boolean));for(const x of coll.values()){const v=x.props?.[p.id];if(v)vals.add(v)}
+    out.push(`<datalist id="dl-${esc(p.id)}">${[...vals].map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`)}
+  $('#dls').innerHTML=out.join('')}
+
+/* ---------- render ---------- */
+const busy=()=>dragging||!!document.activeElement?.closest('#sched input,#sched select,#lib textarea');
+function render(force){document.body.classList.toggle('nofile',!F.open);if(!F.open){status();renderStart();return}
+  if(!force&&busy()){pend=true;return}pend=false;
+  const q=$('#search').value.trim().toLowerCase();
+  const match=t=>q&&[t.name,...Object.values(t.props||{}),...(t.parts||[]).map(p=>p.note)].join(' ').toLowerCase().includes(q);
+  const ls=lectures(),wk=weekOf(ls),lp=S.cfg.lprops,groups=byLecture();
+  rankOf=new Map(ls.map((l,i)=>[l.id,i]));
+  const cardF=S.cfg.tprops.filter(p=>p.card);
+  const rowP=lp.find(p=>p.id===S.cfg.rowColorBy);
+  $('#headrow').innerHTML=`<th style="padding-left:clamp(16px,3vw,32px)">#</th><th>Wk</th><th>Date</th><th>Title</th>${lp.map(p=>`<th>${esc(p.name)}</th>`).join('')}<th>Topics</th><th><span hidden>Actions</span></th>`;
+  const chip=({t,p})=>{const sub=[p.note,...cardF.map(f=>{const v=t.props?.[f.id];return f.type==='checkbox'?(v?f.name:''):v})].filter(Boolean).join(' · ');
+    const c=COLORS[t.color];
+    return`<div class="chip${match(t)?' hit':q?' dim':''}" data-t="${esc(t.id)}" data-p="${esc(p.id)}" tabindex="0"${c?` data-c style="--c:${c}"`:''}><b>${esc(t.name||'Untitled topic')}${esc(partLabel(t,p))}</b>${sub?`<small>${esc(sub)}</small>`:''}</div>`};
+  $('#rows').innerHTML=ls.map((l,i)=>{const rc=COLORS[optColor(rowP,l.props?.[rowP?.id])];return`<tr data-id="${esc(l.id)}"${rc?` class="rc" style="--rc:${rc}"`:''}>
+    <td class="n">${i+1}</td><td class="wk">${esc(wk(l.date))}</td>
+    <td class="dt"><input type="date" class="f" data-k="date" value="${esc(l.date)}" aria-label="Date"><small>${esc(fdate(l.date).split(',')[0])}${l.start?' · '+esc(ftime(l)):''}</small></td>
+    <td class="ttl"><input class="f" data-k="title" value="${esc(l.title)}" placeholder="Lecture title" aria-label="Lecture title"></td>
+    ${lp.map(p=>`<td class="pc">${cell(p,l.props?.[p.id],'p:'+p.id)}</td>`).join('')}
+    <td class="tp"><div class="drop" data-lec="${esc(l.id)}">${(groups.get(l.id)||[]).map(chip).join('')}</div></td>
+    <td class="act"><button class="x" data-act="dellec" aria-label="Delete lecture ${i+1}">×</button></td></tr>`}).join('');
+  $('#emptyMsg').innerHTML=!ls.length?`<div class="empty"><h2>Start with your lecture dates</h2><p class="muted">Import them from a calendar file (Outlook, Google or Apple Calendar), generate a weekly pattern, or add lectures one at a time. Then add topics on the right and drag them onto lectures.</p><button class="pri" data-act="import">Import dates</button></div>`:'';
+  const unAll=groups.get('')||[],un=unAll.filter(x=>!q||match(x.t));
+  $('#libList').innerHTML=un.map(chip).join('')||`<small style="padding:8px">${q?'No unassigned topics match.':'No unassigned topics.'}</small>`;
+  $('#libCount').textContent=S.topics.size+' topics · '+unAll.length+' unassigned';
+  $('#count').textContent=ls.length?ls.length+' lectures':'';
+  if(document.activeElement!==$('#course'))$('#course').value=S.cfg.course||'';
+  datalists();bindSort();status()}
+
+const ordOf=ch=>S.topics.get(ch.dataset.t)?.parts?.find(x=>x.id===ch.dataset.p)?.order||0;
+function bindSort(){sorts.forEach(s=>s.destroy());sorts=[];if(!window.Sortable)return;
+  document.querySelectorAll('.drop').forEach(el=>sorts.push(Sortable.create(el,{
+    group:{name:'topics',pull:(to,from,dragEl,evt)=>evt&&evt.altKey?'clone':true},animation:150,draggable:'.chip',delay:160,delayOnTouchOnly:true,
+    onStart(){dragging=true;document.body.classList.add('dragging')},
+    onEnd(e){dragging=false;document.body.classList.remove('dragging');const tid=e.item.dataset.t,pid=e.item.dataset.p,t=S.topics.get(tid);
+      if(!t){render(true);return}
+      const lec=e.to.dataset.lec||null,chips=[...e.to.querySelectorAll('.chip')],i=chips.indexOf(e.item);
+      const a=i>0?ordOf(chips[i-1]):null,b=i>=0&&i<chips.length-1?ordOf(chips[i+1]):null;
+      const order=a!=null&&b!=null?(a+b)/2:a!=null?a+1024:b!=null?b-1024:1024;
+      if(e.pullMode==='clone'&&e.from!==e.to){putTopic(tid,n=>n.parts.push({id:uid('p'),lectureId:lec,order,note:''}));toast('Added another part of “'+(t.name||'topic')+'”')}
+      else putTopic(tid,n=>{const p=n.parts.find(x=>x.id===pid);if(p){p.lectureId=lec;p.order=order}});
+      setTimeout(()=>{render(true);if(openId===tid)openDrawer(tid)},80)}})))}
+
+/* ---------- events: schedule ---------- */
+$('#sched').addEventListener('change',e=>{const el=e.target;if(!el.classList.contains('f'))return;
+  const tr=el.closest('tr'),id=tr?.dataset.id,l=S.lectures.get(id);if(!l)return;const k=el.dataset.k,v=readF(el);
+  const n=clone(l);if(k.startsWith('p:')){n.props={...(n.props||{}),[k.slice(2)]:v}}else n[k]=v;put('lectures',id,n);
+  pend=true});
+document.addEventListener('focusout',()=>setTimeout(()=>{if(pend&&!busy())render()},0));
+$('#sched').addEventListener('click',e=>{const b=e.target.closest('[data-act]');
+  if(b?.dataset.act==='dellec'){const id=b.closest('tr').dataset.id,inLec=partsIn(id),n=inLec.length;
+    ask('Delete this lecture?',n?`Its ${n} topic card${n>1?'s':''} will go back to the topic library.`:'',()=>{const g=group();
+      for(const tid of new Set(inLec.map(x=>x.t.id)))putTopic(tid,t=>t.parts.forEach(p=>{if(p.lectureId===id)p.lectureId=null}),g);del('lectures',id,g);render(true)})}
+  if(b?.dataset.act==='import')importDialog()});
+document.addEventListener('click',e=>{const c=e.target.closest('.chip');if(c&&!dragging)openDrawer(c.dataset.t)});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&e.target.classList?.contains('chip'))openDrawer(e.target.dataset.t);
+  if(e.key==='Escape'){closeModal();closeDrawer()}
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='s'){e.preventDefault();if(F.open){document.activeElement?.blur?.();save(e.shiftKey)}}
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='o'){e.preventDefault();openFile()}
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'&&!e.shiftKey&&!e.target.closest('input,textarea,select')){e.preventDefault();undo()}});
+$('#course').addEventListener('change',e=>put('config','main',{...S.cfg,course:e.target.value.trim()}));
+$('#course').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur()});
+$('#bUndo').onclick=undo;
+$('#bAdd').onclick=()=>{const ls=lectures(),last=ls.filter(l=>l.date).pop();let d=new Date();
+  if(last){d=pd(last.date);d.setDate(d.getDate()+7)}const id=uid('l');
+  put('lectures',id,{date:ymd(d),title:'',start:last?.start||'',end:last?.end||'',loc:last?.loc||'',props:{}});render(true);
+  setTimeout(()=>document.querySelector(`tr[data-id="${id}"] .ttl input`)?.focus(),30)};
+$('#search').addEventListener('input',()=>render(true));
+const newTopic=(name,order)=>({name,color:null,props:{},parts:[{id:uid('p'),lectureId:null,order,note:''}]});
+function addTopics(){const ta=$('#newTopic'),names=ta.value.split(/\n/).map(s=>s.trim()).filter(Boolean);if(!names.length)return;
+  let max=maxOrder(null);const g=group();
+  for(const name of names)put('topics',uid('t'),newTopic(name,max+=1024),g);
+  ta.value='';render(true);toast(names.length>1?names.length+' topics added':'Topic added')}
+$('#bNewTopic').onclick=addTopics;
+$('#newTopic').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.target.value.includes('\n')){e.preventDefault();addTopics()}});
+
+/* ---------- modal ---------- */
+function openModal(html,mount){const m=$('#modal');m.innerHTML=html;m.classList.add('on');$('#veil').classList.add('on');mount?.(m);m.querySelector('input,button')?.focus()}
+function closeModal(){$('#modal').classList.remove('on');if(!openId)$('#veil').classList.remove('on');$('#modal').innerHTML=''}
+$('#veil').onclick=()=>{closeModal();closeDrawer()};
+$('#modal').addEventListener('click',e=>{if(e.target.closest('[data-close]'))closeModal()});
+function ask(title,msg,ok){openModal(`<h2>${esc(title)}</h2><p class="muted">${esc(msg)}</p><div class="row-end"><button data-close class="ghost">Cancel</button><button id="okb" class="pri">Delete</button></div>`,m=>{m.querySelector('#okb').onclick=()=>{closeModal();ok()}})}
+
+/* ---------- topic drawer ---------- */
+let openId=null,dT=null;
+function lecOptions(sel){return`<option value="">Unassigned (topic library)</option>`+lectures().map((l,i)=>`<option value="${esc(l.id)}" ${l.id===sel?'selected':''}>${i+1}. ${esc(fdate(l.date))}${l.title?' · '+esc(l.title):''}</option>`).join('')}
+function openDrawer(id){const t=S.topics.get(id);if(!t)return;openId=id;const d=$('#drawer');rankOf=new Map(lectures().map((l,i)=>[l.id,i]));
+  const ps=[...(t.parts||[])].sort((a,b)=>rank(a)-rank(b)||(a.order||0)-(b.order||0)),multi=ps.length>1;
+  d.innerHTML=`<div class="dtop"><small>Topic</small><button class="ghost" id="dClose">Close</button></div>
+   <input class="dname" data-k="name" value="${esc(t.name)}" aria-label="Topic name" placeholder="Topic name">
+   <div class="sw" role="group" aria-label="Topic color"><button class="none" data-color="" aria-label="No color" aria-pressed="${!t.color}"></button>${CN.map(k=>`<button data-color="${k}" style="--c:${COLORS[k]}" aria-label="${k}" title="${k}" aria-pressed="${t.color===k}"></button>`).join('')}</div>
+   <div class="dh">${multi?`Split into ${ps.length} parts. Details below are shared by all parts.`:'Lecture'}</div>
+   ${ps.map((p,i)=>multi?`<div class="part" data-p="${esc(p.id)}"><b>Part ${i+1}</b><select data-pk="lec" aria-label="Lecture for part ${i+1}">${lecOptions(validLec(p.lectureId))}</select><button class="x" style="opacity:1" data-pdel aria-label="Remove part ${i+1}">×</button><input data-pk="note" value="${esc(p.note)}" placeholder="Note for this part, e.g. pp. 41–55" aria-label="Note for part ${i+1}"></div>`
+     :`<div class="part one" data-p="${esc(p.id)}"><select data-pk="lec" aria-label="Lecture">${lecOptions(validLec(p.lectureId))}</select></div>`).join('')}
+   <div class="pbtns"><button class="ghost" id="dSplit">${multi?'+ Add a part':'Split across lectures'}</button>${multi?'<button class="ghost" id="dMerge">Merge parts</button>':''}<button class="ghost" id="dDup">Duplicate topic</button></div>
+   ${S.cfg.tprops.map(p=>`<label class="f">${esc(p.name)}${cell(p,t.props?.[p.id],'p:'+p.id,true)}</label>${p.type==='links'?`<div class="links" data-links="${esc(p.id)}"></div>`:''}`).join('')}
+   <p style="margin:14px 0 0"><button class="ghost" id="dFields">+ Add or edit fields</button><br><small>Fields apply to all topics, e.g. “Kardong reading”, “Liem reading”.</small></p>
+   <div class="row-end" style="justify-content:space-between"><button class="ghost" id="dDel">Delete topic</button><button class="pri" id="dDone">Done</button></div>`;
+  d.classList.add('on');$('#veil').classList.add('on');
+  S.cfg.tprops.filter(p=>p.type==='links').forEach(p=>showLinks(p.id,t.props?.[p.id]));
+  d.querySelector('#dClose').onclick=d.querySelector('#dDone').onclick=closeDrawer;
+  d.querySelector('#dFields').onclick=()=>openCols(true);
+  d.querySelector('#dDel').onclick=()=>{const tid=openId;closeDrawer();ask('Delete this topic?',(multi?'All its parts will be removed. ':'')+'You can undo this right after.',()=>{del('topics',tid);render(true)})};
+  d.querySelector('#dSplit').onclick=()=>{putTopic(openId,n=>n.parts.push({id:uid('p'),lectureId:null,order:maxOrder(null)+1024,note:''}));render(true);openDrawer(openId);toast('New part added. Pick its lecture here or drag it from the topic library.',4000)};
+  const mg=d.querySelector('#dMerge');if(mg)mg.onclick=()=>{putTopic(openId,n=>{const keep=[...n.parts].sort((a,b)=>rank(a)-rank(b))[0];n.parts=[keep]});render(true);openDrawer(openId);toast('Parts merged into one')};
+  d.querySelector('#dDup').onclick=()=>{const src=S.topics.get(openId),nid=uid('t');const n=clone(src);n.name=(src.name||'Topic')+' (copy)';n.parts=[{id:uid('p'),lectureId:null,order:maxOrder(null)+1024,note:''}];
+    put('topics',nid,n);render(true);openDrawer(nid);toast('Copy added to the topic library')};
+  d.querySelector('.sw').onclick=e=>{const b=e.target.closest('[data-color]');if(!b)return;putTopic(openId,n=>n.color=b.dataset.color||null);
+    d.querySelectorAll('.sw button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()};
+  d.onclick=e=>{const x=e.target.closest('[data-pdel]');if(!x)return;const pid=x.closest('.part').dataset.p;
+    putTopic(openId,n=>{if(n.parts.length>1)n.parts=n.parts.filter(p=>p.id!==pid)});render(true);openDrawer(openId)};
+  const save=el=>{const tid=openId;if(!S.topics.get(tid))return;
+    if(el.dataset.pk){const pid=el.closest('.part').dataset.p,v=el.value;
+      putTopic(tid,n=>{const p=n.parts.find(x=>x.id===pid);if(!p)return;if(el.dataset.pk==='lec'){if((p.lectureId||'')!==v){p.lectureId=v||null;p.order=maxOrder(v||null)+1024}}else p.note=v});
+      render();if(el.dataset.pk==='lec')openDrawer(tid);return}
+    const k=el.dataset.k,v=readF(el);
+    putTopic(tid,n=>{if(k.startsWith('p:'))n.props={...(n.props||{}),[k.slice(2)]:v};else n[k]=v});render();
+    if(k.startsWith('p:'))showLinks(k.slice(2),v)};
+  d.oninput=e=>{const el=e.target;if(!(el.dataset.k||el.dataset.pk==='note')||el.tagName==='SELECT'||el.type==='checkbox')return;clearTimeout(dT);dT=setTimeout(()=>save(el),500)};
+  d.onchange=e=>{const el=e.target;if(!el.dataset.k&&!el.dataset.pk)return;clearTimeout(dT);save(el)}}
+function showLinks(pid,v){const box=document.querySelector(`#drawer [data-links="${CSS.escape(pid)}"]`);if(!box)return;box.innerHTML='';
+  for(const u of String(v||'').split(/\s+/))if(/^https?:\/\//i.test(u)){const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';a.textContent=u;box.appendChild(a)}}
+function closeDrawer(){if(!openId)return;const a=document.activeElement;if(a&&$('#drawer').contains(a))a.blur();clearTimeout(dT);
+  $('#drawer').classList.remove('on');openId=null;if(!$('#modal').classList.contains('on'))$('#veil').classList.remove('on')}
+
+/* ---------- columns dialog ---------- */
+const openCols=toT=>{
+  const prep=(arr,coll)=>clone(arr).map(p=>{const used=new Set();for(const x of coll.values()){const v=x.props?.[p.id];if(v&&typeof v==='string')used.add(v)}
+    const opts=[...new Set([...(p.opts||[]),...(p.type==='select'?used:[])])];p._o=opts.map(v=>({v,c:p.colors?.[v]||''}));return p});
+  const L=prep(S.cfg.lprops,S.lectures),T=prep(S.cfg.tprops,S.topics);let rowBy=S.cfg.rowColorBy||'';
+  const opt=(o,j)=>`<span class="opt" style="--oc:${COLORS[o.c]||'var(--line)'}"><input data-o="${j}" value="${esc(o.v)}" aria-label="Option name"><select data-oc="${j}" aria-label="Option color"><option value="">No color</option>${CN.map(c=>`<option value="${c}" ${o.c===c?'selected':''}>${c}</option>`).join('')}</select><button class="x" style="opacity:1" data-odel="${j}" aria-label="Remove option">×</button></span>`;
+  const rows=(arr,scope)=>arr.map((p,i)=>`<div class="prow" data-i="${i}"><div class="pmain"><input data-f="name" value="${esc(p.name)}" placeholder="Name" aria-label="Name">
+    <select data-f="type" aria-label="Type">${TYPES.map(([v,n])=>`<option value="${v}" ${p.type===v?'selected':''}>${n}</option>`).join('')}</select>
+    <button class="x" data-mv="-1" aria-label="Move up" ${i?'':'disabled'}>↑</button><button class="x" data-mv="1" aria-label="Move down" ${i<arr.length-1?'':'disabled'}>↓</button><button class="x" data-del aria-label="Remove">×</button></div>
+    ${scope==='T'?`<label class="cardchk"><input type="checkbox" data-f="card" ${p.card?'checked':''}>Show on topic cards</label>`:''}
+    ${p.type==='select'?`<div class="opts">${p._o.map(opt).join('')}<button class="ghost" data-oadd>+ Option</button></div>`:''}</div>`).join('')||'<small>None yet.</small>';
+  openModal(`<h2>Columns &amp; fields</h2><p class="muted">Like Notion properties. Lecture columns show in the schedule. Topic fields show when you open a topic; tick "Show on topic cards" to see one on the cards too.</p>
+    <h3>Lecture columns</h3><label class="f" style="margin-bottom:10px">Color rows by<select id="rowBy"></select></label><div id="cL"></div><button class="ghost" data-add="L">+ Add lecture column</button>
+    <h3>Topic fields</h3><div id="cT"></div><button class="ghost" data-add="T">+ Add topic field</button>
+    <p class="muted" style="font-size:14px">Removing a column or field hides what was entered in it. If you remove one by mistake, press Undo right after saving.</p>
+    <div class="row-end"><button data-close class="ghost">Cancel</button><button id="cSave" class="pri">Save</button></div>`,m=>{
+    const draw=()=>{m.querySelector('#cL').innerHTML=rows(L,'L');m.querySelector('#cT').innerHTML=rows(T,'T');
+      const sel=L.filter(p=>p.type==='select');if(!sel.some(p=>p.id===rowBy))rowBy='';
+      m.querySelector('#rowBy').innerHTML=`<option value="">Don't color rows</option>`+sel.map(p=>`<option value="${esc(p.id)}" ${p.id===rowBy?'selected':''}>${esc(p.name||'Untitled')} (uses its option colors)</option>`).join('');
+      m.querySelector('#rowBy').disabled=!sel.length};draw();
+    const ctx=el=>{const r=el.closest('.prow');if(!r)return null;const arr=el.closest('#cL')?L:T;return{r,arr,i:+r.dataset.i,p:arr[+r.dataset.i]}};
+    m.addEventListener('input',e=>{const c=ctx(e.target);if(!c)return;const el=e.target;
+      if(el.dataset.f==='name')c.p.name=el.value;else if(el.dataset.o!=null)c.p._o[+el.dataset.o].v=el.value});
+    m.addEventListener('change',e=>{const el=e.target;if(el.id==='rowBy'){rowBy=el.value;return}const c=ctx(el);if(!c)return;
+      if(el.dataset.f==='type'){c.p.type=el.value;draw()}else if(el.dataset.f==='card')c.p.card=el.checked;
+      else if(el.dataset.oc!=null){c.p._o[+el.dataset.oc].c=el.value;el.closest('.opt').style.setProperty('--oc',COLORS[el.value]||'var(--line)')}});
+    m.addEventListener('click',e=>{const el=e.target,a=el.closest('[data-add]');
+      if(a){const arr=a.dataset.add==='L'?L:T;arr.push({id:uid('f'),name:'',type:'text',opts:[],_o:[]});draw();m.querySelector((a.dataset.add==='L'?'#cL':'#cT')+' .prow:last-child input')?.focus();return}
+      const c=ctx(el);if(!c)return;
+      if(el.closest('[data-del]')){c.arr.splice(c.i,1);draw()}
+      else if(el.closest('[data-mv]')){const j=c.i+ +el.closest('[data-mv]').dataset.mv;if(j<0||j>=c.arr.length)return;[c.arr[c.i],c.arr[j]]=[c.arr[j],c.arr[c.i]];draw()}
+      else if(el.closest('[data-oadd]')){c.p._o.push({v:'',c:''});draw();m.querySelectorAll(`#${c.arr===L?'cL':'cT'} .prow`)[c.i].querySelector('.opt:last-of-type input')?.focus()}
+      else if(el.closest('[data-odel]')){c.p._o.splice(+el.closest('[data-odel]').dataset.odel,1);draw()}});
+    m.querySelector('#cSave').onclick=()=>{const fix=a=>a.map(({_o,...p})=>{const o=(_o||[]).map(x=>({v:x.v.trim(),c:x.c})).filter(x=>x.v);
+        return{...p,name:p.name.trim()||'Untitled',opts:o.map(x=>x.v),colors:Object.fromEntries(o.filter(x=>x.c).map(x=>[x.v,x.c]))}});
+      put('config','main',{...S.cfg,lprops:fix(L),tprops:fix(T),rowColorBy:rowBy});closeModal();render(true);if(openId)openDrawer(openId);toast('Columns saved')};
+    if(toT)setTimeout(()=>{m.querySelector('#cT').previousElementSibling.scrollIntoView({block:'start'});m.querySelector('[data-add=T]').focus()},0)})};
+$('#bCols').onclick=()=>openCols(false);
+
+/* ---------- calendar import ---------- */
+function pdt(v,params){const m=String(v).match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?/);if(!m)return null;
+  const dt=m[7]?new Date(Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5])):new Date(+m[1],m[2]-1,+m[3],+(m[4]||0),+(m[5]||0));
+  return{dt,allDay:!m[4]||(params||[]).some(p=>/VALUE=DATE$/i.test(p))}}
+const kk=d=>ymd(d)+'T'+hm(d);
+const unesc=v=>v.replace(/\\n/gi,' ').replace(/\\([,;\\])/g,'$1').trim();
+function parseICS(txt){const lines=txt.replace(/\r?\n[ \t]/g,'').split(/\r?\n/);const evs=[];let cur=null,skip=0;
+  for(const raw of lines){const ln=raw.trimEnd();
+    if(/^BEGIN:VEVENT$/i.test(ln)){cur={ex:[]};continue}if(/^END:VEVENT$/i.test(ln)){if(cur)evs.push(cur);cur=null;continue}
+    if(!cur)continue;if(/^BEGIN:/i.test(ln)){skip++;continue}if(/^END:/i.test(ln)){skip=Math.max(0,skip-1);continue}if(skip)continue;
+    const i=ln.indexOf(':');if(i<0)continue;const[name,...params]=ln.slice(0,i).split(';'),val=ln.slice(i+1),N=name.toUpperCase();
+    if(N==='SUMMARY')cur.sum=unesc(val);else if(N==='LOCATION')cur.loc=unesc(val);else if(N==='UID')cur.uid=val;else if(N==='STATUS')cur.status=val.toUpperCase();
+    else if(N==='DTSTART')cur.s=pdt(val,params);else if(N==='DTEND')cur.e=pdt(val,params);else if(N==='RRULE')cur.rr=val;
+    else if(N==='RECURRENCE-ID')cur.rid=pdt(val,params);else if(N==='EXDATE')val.split(',').forEach(x=>{const p=pdt(x,params);if(p)cur.ex.push(kk(p.dt))})}
+  return evs}
+const DOW={SU:0,MO:1,TU:2,WE:3,TH:4,FR:5,SA:6};
+function expand(ev){const s=ev.s.dt;if(!ev.rr)return[s];
+  const R=Object.fromEntries(ev.rr.split(';').map(p=>p.split('=')));const iv=+R.INTERVAL||1,cnt=R.COUNT?+R.COUNT:Infinity;
+  let until=R.UNTIL?pdt(R.UNTIL).dt:new Date(s.getFullYear()+2,s.getMonth(),s.getDate());if(R.UNTIL&&R.UNTIL.length===8)until.setHours(23,59);
+  const out=[],at=(y,m,d)=>new Date(y,m,d,s.getHours(),s.getMinutes());
+  if(R.FREQ==='WEEKLY'){const days=(R.BYDAY?R.BYDAY.split(',').map(x=>DOW[x.slice(-2)]):[s.getDay()]).filter(x=>x!=null).sort((a,b)=>a-b);
+    const ws=new Date(s.getFullYear(),s.getMonth(),s.getDate()-s.getDay());
+    for(let w=0;w<800;w+=iv)for(const d of days){const x=at(ws.getFullYear(),ws.getMonth(),ws.getDate()+w*7+d);if(x<s)continue;if(x>until||out.length>=cnt)return out;out.push(x)}}
+  else if(R.FREQ==='DAILY'){for(let i=0;i<1500&&out.length<cnt;i+=iv){const x=at(s.getFullYear(),s.getMonth(),s.getDate()+i);if(x>until)break;out.push(x)}}
+  else out.push(s);return out}
+function occurrences(txt){const evs=parseICS(txt).filter(e=>e.s),over={},used=new Set(),out=[];
+  for(const e of evs)if(e.rid&&e.uid)over[e.uid+'|'+kk(e.rid.dt)]=e;
+  const push=(e,dt)=>{const dur=e.e?e.e.dt-e.s.dt:0,end=new Date(+dt+dur);out.push({date:ymd(dt),start:e.s.allDay?'':hm(dt),end:e.s.allDay||!dur?'':hm(end),sum:e.sum||'',loc:e.loc||''})};
+  for(const e of evs){if(e.rid)continue;for(const x of expand(e)){const k=kk(x);if(e.ex.includes(k))continue;const o=over[e.uid+'|'+k];
+      if(o){used.add(o);if(o.status!=='CANCELLED')push(o,o.s.dt);continue}if(e.status!=='CANCELLED')push(e,x)}}
+  for(const o of Object.values(over))if(!used.has(o)&&o.status!=='CANCELLED')push(o,o.s.dt);
+  return out.sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start))}
+
+function importDialog(){let occ=[],allOcc=null,tab='ics';
+  openModal(`<h2>Import lecture dates</h2>
+   <div class="tabs" role="tablist"><button role="tab" data-tab="ics" aria-selected="true">From a calendar file</button><button role="tab" data-tab="wk" aria-selected="false">Weekly pattern</button></div>
+   <div id="pIcs">
+    <label class="f">Keep events whose name contains<input id="iq" value="${esc(S.cfg.course)}" placeholder="e.g. EEB70_sp27"></label>
+    <div class="drop-file" id="dz"><p style="margin:0 0 8px">Drop an .ics calendar file here</p><label class="pri" style="display:inline-block"><input type="file" id="ifile" accept=".ics,text/calendar" style="width:auto;border:0;padding:0"></label></div>
+    <details><summary>How do I get an .ics file from Outlook?</summary><ol>
+      <li><b>Outlook on the web</b> (works on Mac and PC): Settings → Calendar → Shared calendars → Publish a calendar. Pick your calendar and "Can view all details", then open the ICS link. Your browser downloads the .ics file.</li>
+      <li><b>Outlook for Windows (classic)</b>: open the calendar, then File → Save Calendar. Choose a date range covering the term and set Detail to "Full details".</li>
+      <li><b>Google Calendar</b>: Settings → Import &amp; export → Export. <b>Apple Calendar</b>: File → Export.</li></ol>
+      <p class="muted">The file stays on your computer. Only the matching lecture dates are saved here.</p></details>
+    <div id="iRes"></div>
+   </div>
+   <div id="pWk" hidden>
+    <div class="grid2"><label class="f">First day<input type="date" id="wa"></label><label class="f">Last day<input type="date" id="wb"></label>
+     <label class="f">Start time<input type="time" id="ws"></label><label class="f">End time<input type="time" id="we"></label></div>
+    <p style="margin:14px 0 4px"><small>Meets on</small></p><div class="ticks">${DAYS.map((d,i)=>`<label><input type="checkbox" data-dow="${i}">${d}</label>`).join('')}</div>
+    <p id="wInfo" class="muted"></p>
+   </div>
+   <div class="row-end"><button data-close class="ghost">Cancel</button><button id="iGo" class="pri" disabled>Import</button></div>`,m=>{
+   const go=m.querySelector('#iGo');
+   const sel=()=>tab==='ics'?[...m.querySelectorAll('.occ input:checked')].map(c=>occ[+c.dataset.i]):weekly();
+   const upd=()=>{const n=sel().length;go.disabled=!n;go.textContent=n?`Import ${n} lecture${n>1?'s':''}`:'Import'};
+   const exist=new Set(lectures().map(l=>l.date+'|'+(l.start||'')));
+   const showOcc=()=>{const q=m.querySelector('#iq').value.trim().toLowerCase(),res=m.querySelector('#iRes');
+     if(!allOcc){res.innerHTML='';upd();return}occ=allOcc.filter(o=>!q||o.sum.toLowerCase().includes(q));
+     res.innerHTML=`<p style="margin:12px 0 0"><b>${occ.length}</b> matching event${occ.length===1?'':'s'} found${q?` for “${esc(q)}”`:''}. Dates already in your schedule are unticked.</p>
+      <div class="occ">${occ.map((o,i)=>{const dup=exist.has(o.date+'|'+o.start);return`<label class="${dup?'dup':''}"><input type="checkbox" data-i="${i}" ${dup?'':'checked'}><span>${esc(fdate(o.date))}</span><span>${esc(o.start?t12(o.start)+(o.end?'–'+t12(o.end):''):'All day')}</span><span>${esc(o.sum)}</span></label>`}).join('')}</div>`;upd()};
+   const load=f=>{if(!f)return;f.text().then(txt=>{const all=occurrences(txt);allOcc=all;if(!all.length)toast('No events found in that file.');showOcc()}).catch(()=>toast('Could not read that file.'))};
+   m.querySelector('#ifile').onchange=e=>load(e.target.files[0]);
+   const dz=m.querySelector('#dz');dz.ondragover=e=>{e.preventDefault();dz.classList.add('over')};dz.ondragleave=()=>dz.classList.remove('over');
+   dz.ondrop=e=>{e.preventDefault();dz.classList.remove('over');load(e.dataTransfer.files[0])};
+   m.querySelector('#iq').oninput=showOcc;
+   m.addEventListener('change',e=>{if(e.target.closest('.occ,#pWk'))upd()});
+   m.querySelector('#pWk').addEventListener('input',upd);
+   function weekly(){const a=pd(m.querySelector('#wa').value),b=pd(m.querySelector('#wb').value),dows=[...m.querySelectorAll('[data-dow]:checked')].map(c=>+c.dataset.dow);
+     const s=m.querySelector('#ws').value,e=m.querySelector('#we').value,out=[];if(!a||!b||!dows.length||b<a){m.querySelector('#wInfo').textContent='';return out}
+     for(let d=new Date(a);d<=b&&out.length<400;d.setDate(d.getDate()+1))if(dows.includes(d.getDay())&&!exist.has(ymd(d)+'|'+s))out.push({date:ymd(d),start:s,end:e,sum:'',loc:''});
+     m.querySelector('#wInfo').textContent=out.length+' new dates. You can delete holidays afterwards.';return out}
+   m.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;m.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x===b));
+     m.querySelector('#pIcs').hidden=tab!=='ics';m.querySelector('#pWk').hidden=tab!=='wk';upd()});
+   go.onclick=()=>{const list=sel(),code=m.querySelector('#iq').value.trim(),g=group();
+     const strip=s=>code?s.split(code).join('').replace(/^[\s\-–—:|,·]+|[\s\-–—:|,·]+$/g,''):s;
+     for(const o of list)put('lectures',uid('l'),{date:o.date,start:o.start,end:o.end,loc:o.loc,title:strip(o.sum),cal:o.sum,props:{}},g);
+     if(code&&!S.cfg.course)put('config','main',{...S.cfg,course:code},g);
+     closeModal();render(true);toast(list.length+' lectures imported')}})}
+$('#bImport').onclick=importDialog;
+
+/* ---------- export ---------- */
+function expCols(){return[['n','#'],['wk','Week'],['date','Date'],['day','Day'],['time','Time'],['title','Title'],['loc','Location'],
+  ...S.cfg.lprops.map(p=>['lp:'+p.id,p.name]),['topics','Topics'],['pnote','Part notes'],...S.cfg.tprops.map(p=>['tp:'+p.id,p.name])]}
+/* one line per topic so columns line up with the Topics column; a dash marks a topic with nothing */
+const lines=a=>a.some(Boolean)?a.map(x=>x||'–').join('\n'):'';
+const pv=(p,v)=>p?.type==='checkbox'?(v?'Yes':''):String(v??'');
+/* returns {rows, fills}: fills[r][c] = [r,g,b] or null */
+function expData(sel){const ls=lectures(),wk=weekOf(ls),groups=byLecture();rankOf=new Map(ls.map((l,i)=>[l.id,i]));
+  const rowP=S.cfg.lprops.find(p=>p.id===S.cfg.rowColorBy),rows=[],fills=[];
+  ls.forEach((l,i)=>{const ps=groups.get(l.id)||[],rowFill=tint(optColor(rowP,l.props?.[rowP?.id]),.18);const r=[],f=[];
+    for(const k of sel){let v='',fill=rowFill;
+      if(k==='n')v=i+1;else if(k==='wk')v=wk(l.date);
+      else if(k==='date'){const d=pd(l.date);v=d?MON[d.getMonth()]+' '+d.getDate():''}
+      else if(k==='day'){const d=pd(l.date);v=d?DAYS[d.getDay()]:''}
+      else if(k==='time')v=ftime(l);else if(k==='title')v=l.title||'';else if(k==='loc')v=l.loc||'';
+      else if(k==='topics')v=ps.map(x=>(x.t.name||'')+partLabel(x.t,x.p)).join('\n');
+      else if(k==='pnote')v=lines(ps.map(x=>x.p.note||''));
+      else if(k.startsWith('lp:')){const p=S.cfg.lprops.find(x=>x.id===k.slice(3));const raw=l.props?.[p?.id];v=pv(p,raw);fill=tint(optColor(p,raw),.3)||rowFill}
+      else if(k.startsWith('tp:')){const p=S.cfg.tprops.find(x=>x.id===k.slice(3));v=lines(ps.map(x=>pv(p,x.t.props?.[p?.id]).replace(/\n+/g,'; ')))}
+      r.push(v);f.push(fill||null)}
+    rows.push(r);fills.push(f)});
+  return{rows,fills}}
+const loadJs=src=>new Promise((r,j)=>{if(document.querySelector(`script[src="${src}"]`))return r();const s=document.createElement('script');s.src=src;s.onload=r;s.onerror=j;document.head.appendChild(s)});
+$('#bExport').onclick=()=>{const cols=expCols();let pref={};try{pref=JSON.parse(localStorage.getItem('cp-export')||'{}')}catch{}
+  const keys=new Set(cols.map(c=>c[0]));let on=new Set((pref.sel||[]).filter(k=>keys.has(k)));if(!on.size)on=new Set(['n','date','title','topics','tp:text'].filter(k=>keys.has(k)));
+  openModal(`<h2>Export</h2><p class="muted">Choose the columns for your syllabus table. Each row is one lecture; topic fields are listed under it, one line per topic.</p>
+   <h3>Columns</h3><div class="ticks" id="xc">${cols.map(([k,n])=>`<label><input type="checkbox" value="${esc(k)}" ${on.has(k)?'checked':''}>${esc(n)}</label>`).join('')}</div>
+   <h3>Format</h3><div class="ticks" id="xf">${[['xlsx','Excel (.xlsx)'],['pdf','PDF'],['csv','CSV']].map(([v,n])=>`<label><input type="radio" name="xf" value="${v}" ${(pref.fmt||'xlsx')===v?'checked':''}>${n}</label>`).join('')}
+    <label><input type="checkbox" id="xcol" ${pref.color===false?'':'checked'}>Use row and tag colors</label></div>
+   <div class="grid2" style="margin-top:8px"><label class="f">Title (PDF)<input id="xt" value="${esc((S.cfg.course?S.cfg.course+' ':'')+'Schedule')}"></label>
+    <label class="f">Page (PDF)<select id="xo"><option value="landscape">Landscape</option><option value="portrait" ${pref.o==='portrait'?'selected':''}>Portrait</option></select></label></div>
+   <h3>Preview</h3><div class="prev" id="xp"></div>
+   <div class="row-end"><button data-close class="ghost">Close</button><button id="xCopy" class="ghost">Copy table</button><button id="xGo" class="pri">Download</button></div>`,m=>{
+   const sel=()=>[...m.querySelectorAll('#xc input:checked')].map(i=>i.value),fmt=()=>m.querySelector('[name=xf]:checked').value,useC=()=>m.querySelector('#xcol').checked;
+   const head=s=>s.map(k=>cols.find(c=>c[0]===k)[1]);
+   const prev=()=>{const s=sel(),{rows,fills}=expData(s),uc=useC();
+     m.querySelector('#xp').innerHTML=s.length?`<table><thead><tr>${head(s).map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r,i)=>`<tr>${r.map((c,j)=>`<td${uc&&fills[i][j]?` style="background:rgb(${fills[i][j].join(',')});color:#111"`:''}>${esc(c)}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${s.length}" class="muted">No lectures yet.</td></tr>`}</tbody></table>`:'<p class="muted" style="padding:10px">Pick at least one column.</p>';
+     try{localStorage.setItem('cp-export',JSON.stringify({sel:s,fmt:fmt(),o:m.querySelector('#xo').value,color:uc}))}catch{}};
+   prev();m.addEventListener('change',prev);
+   m.querySelector('#xCopy').onclick=async()=>{const s=sel(),q=c=>{c=String(c);return/[\t\n"]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c};
+     const tsv=[head(s),...expData(s).rows].map(r=>r.map(q).join('\t')).join('\n');try{await navigator.clipboard.writeText(tsv);toast('Copied. Paste into Excel, Word or Docs.')}catch{toast('Copy was blocked by the browser.')}};
+   m.querySelector('#xGo').onclick=async e=>{const s=sel();if(!s.length)return toast('Pick at least one column.');const f=fmt(),{rows,fills}=expData(s),hd=head(s),uc=useC(),btn=e.target;
+     const base=((S.cfg.course||'course')+'_schedule').replace(/[^\w.-]+/g,'_');btn.disabled=true;btn.textContent='Preparing…';
+     try{let data;
+       if(f==='csv'){const q=c=>{c=String(c);return/[,\n"]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c};data='\ufeff'+[hd,...rows].map(r=>r.map(q).join(',')).join('\r\n')}
+       else if(f==='xlsx'){await loadJs('lib/xlsx-js-style.bundle.js');
+         const ws=XLSX.utils.aoa_to_sheet([hd,...rows]);
+         ws['!cols']=hd.map((h,i)=>({wch:Math.min(50,Math.max(String(h).length,...rows.map(r=>Math.max(...String(r[i]).split('\n').map(x=>x.length))))+2)}));
+         const border={top:{style:'thin',color:{rgb:'DDDDDD'}},bottom:{style:'thin',color:{rgb:'DDDDDD'}},left:{style:'thin',color:{rgb:'DDDDDD'}},right:{style:'thin',color:{rgb:'DDDDDD'}}};
+         hd.forEach((h,c)=>{const a=XLSX.utils.encode_cell({r:0,c});if(ws[a])ws[a].s={font:{bold:true,color:{rgb:'FFFFFF'}},fill:{patternType:'solid',fgColor:{rgb:'111111'}},alignment:{vertical:'top',wrapText:true},border}});
+         rows.forEach((r,ri)=>r.forEach((v,c)=>{const a=XLSX.utils.encode_cell({r:ri+1,c});if(!ws[a])return;const st={alignment:{vertical:'top',wrapText:true},border};
+           if(uc&&fills[ri][c])st.fill={patternType:'solid',fgColor:{rgb:hex(fills[ri][c])}};ws[a].s=st}));
+         ws['!freeze']={xSplit:0,ySplit:1};
+         const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Schedule');data=XLSX.write(wb,{bookType:'xlsx',type:'array'})}
+       else{await loadJs('lib/jspdf.umd.min.js');await loadJs('lib/jspdf.plugin.autotable.min.js');
+         const doc=new jspdf.jsPDF({orientation:m.querySelector('#xo').value,unit:'pt',format:'letter'});doc.setFont('helvetica','bold');doc.setFontSize(16);doc.text(m.querySelector('#xt').value,40,44);
+         doc.autoTable({head:[hd],body:rows.map(r=>r.map(String)),startY:60,margin:{left:40,right:40},styles:{font:'helvetica',fontSize:9,cellPadding:5,valign:'top',lineColor:[220,220,220],lineWidth:.5},headStyles:{fillColor:[17,17,17],textColor:255},
+           alternateRowStyles:uc?{}:{fillColor:[247,247,247]},
+           didParseCell:d=>{if(uc&&d.section==='body'){const fl=fills[d.row.index]?.[d.column.index];if(fl)d.cell.styles.fillColor=fl}}});
+         data=doc.output('arraybuffer')}
+       download(base+'.'+f,data);toast('Downloaded '+base+'.'+f)}
+     catch(err){console.error(err);toast('Could not create the file.')}
+     finally{btn.disabled=false;btn.textContent='Download'}}})};
+
+/* ---------- files ---------- */
+const FTYPES=[{description:'Course plan',accept:{'application/json':['.cplan','.json']}}];
+const MIME='application/json';
+let pickerBlocked=false;
+function plainDownload(name,b){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+function download(name,data,type='application/octet-stream'){const b=data instanceof Blob?data:new Blob([data],{type});
+  /* inside a claude.ai preview, downloads go through its save dialog (.cplan is saved as .cplan.json there) */
+  if(window.claude?.use)return claude.use('downloads').then(d=>{if(!d)throw{code:'unavailable'};return d.save({filename:name.replace(/\.cplan$/,'.cplan.json'),data:b})})
+    .catch(e=>{if(e&&e.code==='declined')return;plainDownload(name,b)});
+  plainDownload(name,b)}
+function serialize(){const arr=m=>[...m.entries()].map(([id,x])=>({id,...x}));
+  return{app:'course-planner',version:VERSION,savedAt:new Date().toISOString(),course:S.cfg.course||'',rowColorBy:S.cfg.rowColorBy||'',lprops:S.cfg.lprops,tprops:S.cfg.tprops,lectures:arr(S.lectures),topics:arr(S.topics)}}
+/* upgrade older files: v1 had fixed topic fields and one lecture per topic */
+function migrate(o){o=clone(o);
+  if((o.version||1)<2){const have=new Set((o.tprops||[]).map(p=>p.id));o.tprops=[...DEF_T().filter(p=>!have.has(p.id)),...(o.tprops||[])];
+    o.topics=o.topics.map(t=>{if(!t)return t;const{lectureId,order,text,readings,links,notes,...r}=t;
+      return{...r,color:r.color||null,props:{text:text||'',readings:readings||'',links:links||'',notes:notes||'',...(t.props||{})},parts:[{id:'p1',lectureId:lectureId||null,order:order||0,note:''}]}});
+    o.version=2}
+  for(const t of o.topics)if(t&&(!Array.isArray(t.parts)||!t.parts.length))t.parts=[{id:uid('p'),lectureId:null,order:0,note:''}];
+  return o}
+function load(o,name,handle){
+  if(!o||typeof o!=='object'||!Array.isArray(o.lectures)||!Array.isArray(o.topics))throw new Error("This doesn't look like a course plan file.");
+  if((o.version||1)>VERSION)toast('This file was made by a newer version of the planner. Some details may not show.',5000);
+  o=migrate(o);
+  const map=a=>new Map(a.filter(x=>x&&x.id).map(({id,...r})=>[String(id),r]));
+  S.cfg={course:o.course||'',rowColorBy:o.rowColorBy||'',lprops:Array.isArray(o.lprops)?o.lprops:[],tprops:Array.isArray(o.tprops)?o.tprops:[]};
+  S.lectures=map(o.lectures);S.topics=map(o.topics);U=[];
+  Object.assign(F,{open:true,handle:handle||null,name:name||'',rid:null,dirty:false});closeDrawer();closeModal();render(true);saveDraft()}
+const fname=()=>(F.name||((S.cfg.course||'course').replace(/[^\w.\- ]+/g,'_')+'.cplan'));
+
+function saveDraft(){try{localStorage.setItem('cp-session',JSON.stringify({data:serialize(),name:F.name,rid:F.rid,dirty:F.dirty,t:Date.now()}))}catch{}}
+async function perm(h,mode,ask){try{const o={mode};if(await h.queryPermission(o)==='granted')return true;return ask?(await h.requestPermission(o))==='granted':false}catch{return false}}
+async function writeTo(h){const w=await h.createWritable();await w.write(JSON.stringify(serialize(),null,1));await w.close()}
+async function save(as){if(!F.open||F.saving)return;
+  try{
+    if(!as&&F.handle&&F.handle.createWritable){
+      if(!await perm(F.handle,'readwrite',true)){toast('The browser needs your OK to save to this file.');return}
+      F.saving=true;status();await writeTo(F.handle);}
+    else if(canFS&&!pickerBlocked){
+      let h;try{h=await showSaveFilePicker({suggestedName:fname(),types:FTYPES})}catch(e){if(e.name==='AbortError')return;pickerBlocked=true;F.saving=false;return save(true)}
+      F.saving=true;status();await writeTo(h);F.handle=h;F.name=h.name;F.rid=await addRecent(h)}
+    else{download(fname(),JSON.stringify(serialize(),null,1),MIME);F.name=fname();
+      toast('Downloaded '+fname()+'. Move it into your course folder, replacing the old copy.',6000)}
+    F.dirty=false;}
+  catch(e){console.error(e);toast('Could not save the file.')}
+  finally{F.saving=false;saveDraft();status()}}
+async function autoSave(){if(!F.handle||!F.dirty||F.saving)return;if(!await perm(F.handle,'readwrite',false)){status();return}
+  try{F.saving=true;status();await writeTo(F.handle);F.dirty=false}catch(e){console.error(e)}finally{F.saving=false;saveDraft();status()}}
+
+function confirmDiscard(){return new Promise(res=>{if(!F.open||!F.dirty)return res(true);
+  openModal(`<h2>Unsaved changes</h2><p class="muted">${esc(S.cfg.course||F.name||'This course')} has changes that aren't saved to its file.</p>
+   <div class="row-end"><button data-close class="ghost" id="cdC">Cancel</button><button id="cdD">Discard changes</button><button class="pri" id="cdS">Save first</button></div>`,m=>{
+   m.querySelector('#cdC').onclick=()=>res(false);m.querySelector('#cdD').onclick=()=>{closeModal();res(true)};
+   m.querySelector('#cdS').onclick=async()=>{closeModal();await save(false);res(!F.dirty)}})})}
+async function openHandle(h){try{const f=await h.getFile();const o=JSON.parse(await f.text());load(o,h.name,h);F.rid=await addRecent(h);saveDraft()}
+  catch(e){console.error(e);toast(e instanceof SyntaxError?"That file isn't a readable course plan.":e.message||'Could not open that file.',4500)}}
+async function openFile(){if(!await confirmDiscard())return;
+  if('showOpenFilePicker' in window){let h;try{[h]=await showOpenFilePicker({types:FTYPES})}catch(e){if(e.name!=='AbortError')$('#fileIn').click();return}await openHandle(h)}
+  else $('#fileIn').click()}
+$('#fileIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{load(JSON.parse(await f.text()),f.name,null)}catch(err){toast(err instanceof SyntaxError?"That file isn't a readable course plan.":err.message,4500)}};
+
+/* recent files (Chrome/Edge keep file handles in IndexedDB) */
+function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('course-planner',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function kv(k,v){try{const d=await idb();return await new Promise(res=>{const t=d.transaction('kv',v===undefined?'readonly':'readwrite'),s=t.objectStore('kv');
+  if(v===undefined){const q=s.get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(undefined)}else{s.put(v,k);t.oncomplete=()=>res(v);t.onerror=()=>res(undefined)}})}catch{return undefined}}
+async function addRecent(h){if(!h)return null;const list=(await kv('recent'))||[];let id=null;
+  for(const r of list)if(await r.handle.isSameEntry(h).catch(()=>false)){id=r.id;break}
+  id=id||uid('r');const next=[{id,name:h.name,course:S.cfg.course||'',handle:h,t:Date.now()},...list.filter(r=>r.id!==id)].slice(0,8);await kv('recent',next);return id}
+async function recentHtml(){const list=(await kv('recent'))||[];if(!list.length)return'';
+  return`<h3 style="margin:22px 0 0;font-size:15px">Recent</h3><ul class="recent">${list.map(r=>`<li><button data-rid="${esc(r.id)}"><span>${esc(r.course||r.name)}</span><small>${esc(r.name)} · ${esc(new Date(r.t).toLocaleDateString())}</small></button></li>`).join('')}</ul>`}
+async function openRecent(id){const list=(await kv('recent'))||[],r=list.find(x=>x.id===id);if(!r)return;
+  if(!await confirmDiscard())return;if(!await perm(r.handle,'readwrite',true)&&!await perm(r.handle,'read',true)){toast('The browser needs your OK to open that file.');return}
+  await openHandle(r.handle)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-rid]');if(b){closeModal();openRecent(b.dataset.rid)}});
+$('#fRecent').onclick=async()=>{const h=await recentHtml();openModal(`<h2>Recent courses</h2>${h||'<p class="muted">Files you open or save in Chrome or Edge will be listed here.</p>'}<div class="row-end"><button data-close class="ghost">Close</button></div>`)};
+
+/* start screen */
+let draft=null;try{draft=JSON.parse(localStorage.getItem('cp-session')||'null')}catch{}
+async function renderStart(){
+  $('#restoreBox').innerHTML=draft&&draft.dirty&&draft.data?`<div class="restore"><span><b>Unsaved changes</b> to ${esc(draft.data.course||draft.name||'a course')} from ${esc(new Date(draft.t).toLocaleString())}.</span><button id="rBtn" class="pri">Restore</button></div>`:'';
+  const rb=$('#rBtn');if(rb)rb.onclick=async()=>{const d=draft;draft=null;load(d.data,d.name,null);F.dirty=true;
+    const list=(await kv('recent'))||[],r=list.find(x=>x.id===d.rid);if(r){F.handle=r.handle;F.rid=r.id}saveDraft();status();toast('Restored. Save to keep these changes.')};
+  $('#startRecent').innerHTML=await recentHtml()}
+
+/* new course */
+function newCourse(){const hasLib=F.open&&S.topics.size;
+  openModal(`<h2>New course</h2><label class="f">Course code<input id="nc" placeholder="e.g. EEB70_sp28"></label>
+   <h3>Start from</h3><div class="ticks" style="flex-direction:column;align-items:flex-start">
+    <label><input type="radio" name="nf" value="copy" ${hasLib?'checked':'disabled'}>This course: keep topics, colors, fields and columns, clear the dates${hasLib?'':' (open a course first)'}</label>
+    <label><input type="radio" name="nf" value="blank" ${hasLib?'':'checked'}>Blank</label></div>
+   <p class="muted" style="font-size:14px">You'll choose where to save the new .cplan file next.</p>
+   <div class="row-end"><button data-close class="ghost">Cancel</button><button id="ncGo" class="pri">Create</button></div>`,m=>{
+   m.querySelector('#ncGo').onclick=async()=>{const code=m.querySelector('#nc').value.trim(),copy=m.querySelector('[name=nf]:checked').value==='copy';
+     if(!await confirmDiscard())return;
+     const o={app:'course-planner',version:VERSION,course:code,rowColorBy:copy?S.cfg.rowColorBy||'':'',lprops:copy?clone(S.cfg.lprops):[],tprops:copy?clone(S.cfg.tprops):DEF_T(),lectures:[],
+       topics:copy?serialize().topics.map(t=>({...t,parts:t.parts.map(p=>({...p,lectureId:null}))})):[]};
+     load(o,'',null);F.dirty=true;status();save(true)}})}
+$('#fOpen').onclick=$('#sOpen').onclick=openFile;
+$('#sDemo').onclick=async()=>{try{const r=await fetch('examples/DEMO_101_example.cplan');if(!r.ok)throw 0;load(await r.json(),'',null);toast('Example loaded. Use Save as to keep a copy.')}
+  catch{toast("Couldn't load the example. Open examples/DEMO_101_example.cplan instead.",4500)}};
+$('#fSave').onclick=()=>save(false);$('#fSaveAs').onclick=()=>save(true);
+$('#fNew').onclick=$('#sNew').onclick=newCourse;
+if(canFS){$('#autoWrap').hidden=false;$('#auto').checked=auto;$('#auto').onchange=e=>{auto=e.target.checked;try{localStorage.setItem('cp-auto',auto?'1':'0')}catch{};if(auto)save(false)}}
+
+/* drag a file onto the window */
+addEventListener('dragover',e=>{if([...(e.dataTransfer?.types||[])].includes('Files')){e.preventDefault();if(!$('#modal').classList.contains('on'))document.body.classList.add('over')}});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('over')});
+addEventListener('drop',async e=>{document.body.classList.remove('over');if($('#modal').classList.contains('on'))return;const it=e.dataTransfer?.items?.[0];if(!it||it.kind!=='file')return;e.preventDefault();
+  const file=it.getAsFile(),hp=it.getAsFileSystemHandle?it.getAsFileSystemHandle():null;if(!/\.(cplan|json)$/i.test(file?.name||''))return toast('Drop a .cplan file to open it.');
+  if(!await confirmDiscard())return;const h=hp&&await hp.catch(()=>null);
+  if(h&&h.kind==='file')openHandle(h);else{try{load(JSON.parse(await file.text()),file.name,null)}catch(err){toast(err.message||'Could not open that file.')}}});
+
+addEventListener('beforeunload',e=>{if(F.open&&F.dirty){e.preventDefault();e.returnValue=''}});
+
+/* opened by double-clicking a .cplan file (installed app) */
+if('launchQueue' in window)launchQueue.setConsumer(async p=>{if(p.files&&p.files.length)await openHandle(p.files[0])});
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* ---------- boot ---------- */
+render(true);
+}
+</script>
+</body>
+</html>
