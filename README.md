@@ -98,6 +98,9 @@ Each card is one *part* of a topic, so drag and drop still works normally.
 - **Merge parts** joins them back into one (keeping the earliest lecture). **×** next to a part removes just that part.
 - **Duplicate topic** makes an independent copy instead, with its own fields.
 
+### View: show or hide columns
+**View** lets you show or hide any schedule column except #: Week, Date, Day, Time, Title, Location, your own columns, and Topics. **Compact rows** tightens the spacing and shows only topic names on the cards, so more lectures fit on screen. View settings are saved with each course file and don't affect the export. Time and Location can be edited right in the table.
+
 ### Columns & fields
 **Columns & fields** (in the header, or "+ Add or edit fields" in any topic panel) works like Notion properties, for lecture columns (shown in the schedule) and topic fields (shown in the topic panel).
 - **Add** as many as you need, and **rename**, **reorder** (↑ ↓) or **remove** them. This includes the starting topic fields, so you can, for example, rename "Textbook reading" to "Kardong reading" and add a "Liem reading".
@@ -160,6 +163,8 @@ Plain JSON, so you can also read or edit it with code (Python, R…). Version 2:
   "savedAt": "2027-01-05T15:00:00.000Z",
   "course": "EEB70_sp27",
   "rowColorBy": "ptype",
+  "hidden": ["day", "loc"],
+  "compact": false,
   "lprops": [
     { "id": "ptype", "name": "Session", "type": "select",
       "opts": ["Lecture", "Exam"], "colors": { "Exam": "red" } }
@@ -184,6 +189,7 @@ Plain JSON, so you can also read or edit it with code (Python, R…). Version 2:
 }
 ```
 
+- `hidden` lists the schedule columns hidden under View (`wk`, `date`, `day`, `time`, `title`, `loc`, `topics`, or `lp:<column id>`); `compact` is the Compact rows setting.
 - Every topic has at least one part. A part with `lectureId: null` is in the topic library.
 - `order` sets the order of cards within a lecture: lower comes first.
 - Field values live in each topic's or lecture's `props`, keyed by the field's `id` (renaming a field keeps its id, so values stay put).

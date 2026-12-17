@@ -59,6 +59,7 @@ body.over::after{content:"Drop a .cplan file to open it";position:fixed;inset:12
   <div class="tools">
     <button id="bImport" class="pri">Import dates</button>
     <button id="bAdd">+ Lecture</button>
+    <button id="bView">View</button>
     <button id="bCols">Columns &amp; fields</button>
     <button id="bExport">Export</button>
     <button id="bUndo" class="ghost" title="Undo (Ctrl/Cmd+Z)">Undo</button>
@@ -93,7 +94,10 @@ td.wk{font-size:13px;color:var(--mute);padding-top:14px;width:1%}
 td input{border-color:transparent;padding:6px 6px;background:transparent}
 td input:hover{border-color:var(--line)}
 td input[type=checkbox]{width:22px;height:22px;margin:9px 6px;accent-color:var(--red)}
-td.dt{width:150px;min-width:150px}td.dt small{display:block;padding:0 6px}
+td.dt{width:150px;min-width:150px}td.day{width:1%;padding-top:14px;color:var(--mute);font-size:14px;white-space:nowrap}
+td.tm{width:1%;white-space:nowrap}td.tm input{width:auto;display:block;font-size:14px;padding:3px 6px}td.loc{min-width:120px}
+body.compact td{padding-top:3px;padding-bottom:3px}body.compact td.n{font-size:20px;padding-top:7px}body.compact td.wk,body.compact td.day{padding-top:8px}
+body.compact td input{padding:3px 6px}body.compact td.tm input{display:inline-block}body.compact .chip{padding:3px 8px}body.compact .chip small{display:none}body.compact .drop{min-height:32px}
 td.ttl{min-width:220px}td.ttl input{font-weight:700}
 td.pc{min-width:130px}
 td.tp{min-width:280px;width:40%}
@@ -228,7 +232,7 @@ const CN=Object.keys(COLORS);
 const tint=(k,a=.25)=>{const h=COLORS[k];if(!h)return null;const n=parseInt(h.slice(1),16),m=c=>Math.round(255-(255-c)*a);return[m(n>>16),m(n>>8&255),m(n&255)]};
 const hex=rgb=>rgb.map(c=>c.toString(16).padStart(2,'0')).join('').toUpperCase();
 const DEF_T=()=>[{id:'text',name:'Textbook reading',type:'text',card:true},{id:'readings',name:'Other readings',type:'longtext'},{id:'links',name:'Links',type:'links'},{id:'notes',name:'Notes',type:'longtext'}];
-const blank=()=>({course:'',lprops:[],tprops:DEF_T(),rowColorBy:''});
+const blank=()=>({course:'',lprops:[],tprops:DEF_T(),rowColorBy:'',hidden:['loc'],compact:false});
 const VERSION=2;
 
 const S={cfg:blank(),lectures:new Map(),topics:new Map()};
@@ -299,16 +303,23 @@ function render(force){document.body.classList.toggle('nofile',!F.open);if(!F.op
   rankOf=new Map(ls.map((l,i)=>[l.id,i]));
   const cardF=S.cfg.tprops.filter(p=>p.card);
   const rowP=lp.find(p=>p.id===S.cfg.rowColorBy);
-  $('#headrow').innerHTML=`<th style="padding-left:clamp(16px,3vw,32px)">#</th><th>Wk</th><th>Date</th><th>Title</th>${lp.map(p=>`<th>${esc(p.name)}</th>`).join('')}<th>Topics</th><th><span hidden>Actions</span></th>`;
+  const hid=new Set(S.cfg.hidden||[]);document.body.classList.toggle('compact',!!S.cfg.compact);
+  const vcols=viewCols().filter(([k])=>!hid.has(k));
+  $('#headrow').innerHTML=`<th style="padding-left:clamp(16px,3vw,32px)">#</th>${vcols.map(([,n])=>`<th>${esc(n)}</th>`).join('')}<th><span hidden>Actions</span></th>`;
   const chip=({t,p})=>{const sub=[p.note,...cardF.map(f=>{const v=t.props?.[f.id];return f.type==='checkbox'?(v?f.name:''):v})].filter(Boolean).join(' · ');
     const c=COLORS[t.color];
     return`<div class="chip${match(t)?' hit':q?' dim':''}" data-t="${esc(t.id)}" data-p="${esc(p.id)}" tabindex="0"${c?` data-c style="--c:${c}"`:''}><b>${esc(t.name||'Untitled topic')}${esc(partLabel(t,p))}</b>${sub?`<small>${esc(sub)}</small>`:''}</div>`};
+  const td=(k,l)=>{switch(k){
+    case'wk':return`<td class="wk">${esc(wk(l.date))}</td>`;
+    case'date':return`<td class="dt"><input type="date" class="f" data-k="date" value="${esc(l.date)}" aria-label="Date"></td>`;
+    case'day':return`<td class="day">${esc(fdate(l.date).split(',')[0])}</td>`;
+    case'time':return`<td class="tm"><input type="time" class="f" data-k="start" value="${esc(l.start)}" aria-label="Start time"><input type="time" class="f" data-k="end" value="${esc(l.end)}" aria-label="End time"></td>`;
+    case'title':return`<td class="ttl"><input class="f" data-k="title" value="${esc(l.title)}" placeholder="Lecture title" aria-label="Lecture title"></td>`;
+    case'loc':return`<td class="loc"><input class="f" data-k="loc" value="${esc(l.loc)}" placeholder="Room" aria-label="Location"></td>`;
+    case'topics':return`<td class="tp"><div class="drop" data-lec="${esc(l.id)}">${(groups.get(l.id)||[]).map(chip).join('')}</div></td>`;
+    default:{const p=lp.find(x=>'lp:'+x.id===k);return p?`<td class="pc">${cell(p,l.props?.[p.id],'p:'+p.id)}</td>`:'<td></td>'}}};
   $('#rows').innerHTML=ls.map((l,i)=>{const rc=COLORS[optColor(rowP,l.props?.[rowP?.id])];return`<tr data-id="${esc(l.id)}"${rc?` class="rc" style="--rc:${rc}"`:''}>
-    <td class="n">${i+1}</td><td class="wk">${esc(wk(l.date))}</td>
-    <td class="dt"><input type="date" class="f" data-k="date" value="${esc(l.date)}" aria-label="Date"><small>${esc(fdate(l.date).split(',')[0])}${l.start?' · '+esc(ftime(l)):''}</small></td>
-    <td class="ttl"><input class="f" data-k="title" value="${esc(l.title)}" placeholder="Lecture title" aria-label="Lecture title"></td>
-    ${lp.map(p=>`<td class="pc">${cell(p,l.props?.[p.id],'p:'+p.id)}</td>`).join('')}
-    <td class="tp"><div class="drop" data-lec="${esc(l.id)}">${(groups.get(l.id)||[]).map(chip).join('')}</div></td>
+    <td class="n">${i+1}</td>${vcols.map(([k])=>td(k,l)).join('')}
     <td class="act"><button class="x" data-act="dellec" aria-label="Delete lecture ${i+1}">×</button></td></tr>`}).join('');
   $('#emptyMsg').innerHTML=!ls.length?`<div class="empty"><h2>Start with your lecture dates</h2><p class="muted">Import them from a calendar file (Outlook, Google or Apple Calendar), generate a weekly pattern, or add lectures one at a time. Then add topics on the right and drag them onto lectures.</p><button class="pri" data-act="import">Import dates</button></div>`:'';
   const unAll=groups.get('')||[],un=unAll.filter(x=>!q||match(x.t));
@@ -414,6 +425,17 @@ function showLinks(pid,v){const box=document.querySelector(`#drawer [data-links=
   for(const u of String(v||'').split(/\s+/))if(/^https?:\/\//i.test(u)){const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';a.textContent=u;box.appendChild(a)}}
 function closeDrawer(){if(!openId)return;const a=document.activeElement;if(a&&$('#drawer').contains(a))a.blur();clearTimeout(dT);
   $('#drawer').classList.remove('on');openId=null;if(!$('#modal').classList.contains('on'))$('#veil').classList.remove('on')}
+
+/* ---------- view: show/hide columns ---------- */
+const viewCols=()=>[['wk','Week'],['date','Date'],['day','Day'],['time','Time'],['title','Title'],['loc','Location'],...S.cfg.lprops.map(p=>['lp:'+p.id,p.name]),['topics','Topics']];
+$('#bView').onclick=()=>{const hid=new Set(S.cfg.hidden||[]);
+  openModal(`<h2>View</h2><p class="muted">Choose which columns show in the schedule. # always shows. This only changes what you see here, not the export, and it's saved with this course.</p>
+   <h3>Columns</h3><div class="ticks" id="vc">${viewCols().map(([k,n])=>`<label><input type="checkbox" value="${esc(k)}" ${hid.has(k)?'':'checked'}>${esc(n)}</label>`).join('')}</div>
+   <h3>Density</h3><div class="ticks"><label><input type="checkbox" id="vcomp" ${S.cfg.compact?'checked':''}>Compact rows: tighter spacing, topic cards show only their names</label></div>
+   <div class="row-end"><button data-close class="pri">Done</button></div>`,m=>{
+   m.addEventListener('change',()=>{const hidden=[...m.querySelectorAll('#vc input')].filter(i=>!i.checked).map(i=>i.value);
+     const wasT=(S.cfg.hidden||[]).includes('topics');put('config','main',{...S.cfg,hidden,compact:m.querySelector('#vcomp').checked});render(true);
+     if(hidden.includes('topics')&&!wasT)toast('With Topics hidden you can\u2019t drag topics onto lectures. Turn it back on here when you need to.',4500)})})};
 
 /* ---------- columns dialog ---------- */
 const openCols=toT=>{
@@ -610,7 +632,7 @@ function download(name,data,type='application/octet-stream'){const b=data instan
     .catch(e=>{if(e&&e.code==='declined')return;plainDownload(name,b)});
   plainDownload(name,b)}
 function serialize(){const arr=m=>[...m.entries()].map(([id,x])=>({id,...x}));
-  return{app:'course-planner',version:VERSION,savedAt:new Date().toISOString(),course:S.cfg.course||'',rowColorBy:S.cfg.rowColorBy||'',lprops:S.cfg.lprops,tprops:S.cfg.tprops,lectures:arr(S.lectures),topics:arr(S.topics)}}
+  return{app:'course-planner',version:VERSION,savedAt:new Date().toISOString(),course:S.cfg.course||'',rowColorBy:S.cfg.rowColorBy||'',hidden:S.cfg.hidden||[],compact:!!S.cfg.compact,lprops:S.cfg.lprops,tprops:S.cfg.tprops,lectures:arr(S.lectures),topics:arr(S.topics)}}
 /* upgrade older files: v1 had fixed topic fields and one lecture per topic */
 function migrate(o){o=clone(o);
   if((o.version||1)<2){const have=new Set((o.tprops||[]).map(p=>p.id));o.tprops=[...DEF_T().filter(p=>!have.has(p.id)),...(o.tprops||[])];
@@ -624,7 +646,7 @@ function load(o,name,handle){
   if((o.version||1)>VERSION)toast('This file was made by a newer version of the planner. Some details may not show.',5000);
   o=migrate(o);
   const map=a=>new Map(a.filter(x=>x&&x.id).map(({id,...r})=>[String(id),r]));
-  S.cfg={course:o.course||'',rowColorBy:o.rowColorBy||'',lprops:Array.isArray(o.lprops)?o.lprops:[],tprops:Array.isArray(o.tprops)?o.tprops:[]};
+  S.cfg={course:o.course||'',rowColorBy:o.rowColorBy||'',hidden:Array.isArray(o.hidden)?o.hidden:['loc'],compact:!!o.compact,lprops:Array.isArray(o.lprops)?o.lprops:[],tprops:Array.isArray(o.tprops)?o.tprops:[]};
   S.lectures=map(o.lectures);S.topics=map(o.topics);U=[];
   Object.assign(F,{open:true,handle:handle||null,name:name||'',rid:null,dirty:false});closeDrawer();closeModal();render(true);saveDraft()}
 const fname=()=>(F.name||((S.cfg.course||'course').replace(/[^\w.\- ]+/g,'_')+'.cplan'));
@@ -694,7 +716,7 @@ function newCourse(){const hasLib=F.open&&S.topics.size;
    <div class="row-end"><button data-close class="ghost">Cancel</button><button id="ncGo" class="pri">Create</button></div>`,m=>{
    m.querySelector('#ncGo').onclick=async()=>{const code=m.querySelector('#nc').value.trim(),copy=m.querySelector('[name=nf]:checked').value==='copy';
      if(!await confirmDiscard())return;
-     const o={app:'course-planner',version:VERSION,course:code,rowColorBy:copy?S.cfg.rowColorBy||'':'',lprops:copy?clone(S.cfg.lprops):[],tprops:copy?clone(S.cfg.tprops):DEF_T(),lectures:[],
+     const o={app:'course-planner',version:VERSION,course:code,rowColorBy:copy?S.cfg.rowColorBy||'':'',hidden:copy?clone(S.cfg.hidden||[]):['loc'],compact:copy?!!S.cfg.compact:false,lprops:copy?clone(S.cfg.lprops):[],tprops:copy?clone(S.cfg.tprops):DEF_T(),lectures:[],
        topics:copy?serialize().topics.map(t=>({...t,parts:t.parts.map(p=>({...p,lectureId:null}))})):[]};
      load(o,'',null);F.dirty=true;status();save(true)}})}
 $('#fOpen').onclick=$('#sOpen').onclick=openFile;
