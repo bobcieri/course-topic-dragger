@@ -59,6 +59,7 @@ body.over::after{content:"Drop a .cplan file to open it";position:fixed;inset:12
   <div class="tools">
     <button id="bImport" class="pri">Import dates</button>
     <button id="bAdd">+ Lecture</button>
+    <button id="bBreak">+ Break</button>
     <button id="bView">View</button>
     <button id="bCols">Columns &amp; fields</button>
     <button id="bExport">Export</button>
@@ -100,6 +101,12 @@ td{border-bottom:1px solid var(--line);padding:8px;vertical-align:top}
 td.n{font-stretch:112%;font-weight:800;font-size:28px;line-height:1;padding:12px 8px 8px clamp(8px,2vw,24px);width:1%;white-space:nowrap}
 .grip{display:inline-block;cursor:grab;color:var(--mute);padding:4px 8px 4px 2px;vertical-align:4px;opacity:.45;touch-action:none}tr:hover .grip{opacity:1}
 tr.sortable-ghost td{background:var(--soft)}
+.lockic{display:inline-block;color:var(--ink);padding:4px 8px 4px 2px;vertical-align:4px}
+tr.brk td{background:repeating-linear-gradient(135deg,var(--soft) 0 10px,transparent 10px 20px)}
+tr.brk td.ttl input,tr.brk td.ttl textarea{font-style:italic}
+tr.brk td.n{color:var(--mute)}
+.lockb{font-size:14px}.lockb[aria-pressed=true]{opacity:1;color:var(--red)}
+td.act{white-space:nowrap}
 td.wk{font-size:13px;color:var(--mute);padding-top:14px;width:1%}
 td input{border-color:transparent;padding:6px 6px;background:transparent}
 td input:hover{border-color:var(--line)}
@@ -244,6 +251,11 @@ const hex=rgb=>rgb.map(c=>c.toString(16).padStart(2,'0')).join('').toUpperCase()
 const DEF_T=()=>[{id:'text',name:'Textbook reading',type:'text',card:true},{id:'readings',name:'Other readings',type:'longtext'},{id:'links',name:'Links',type:'links'},{id:'notes',name:'Notes',type:'longtext'}];
 const blank=()=>({course:'',lprops:[],tprops:DEF_T(),rowColorBy:'',hidden:['loc'],compact:false,wrap:false,widths:{}});
 const VERSION=2;
+const isBreak=l=>l&&l.kind==='break',isLocked=l=>isBreak(l)||!!(l&&l.locked);
+/* lecture numbers skip breaks */
+function lecNums(ls){const m=new Map();let n=0;for(const l of ls)if(!isBreak(l))m.set(l.id,++n);return m}
+const LOCK='<svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><rect x="1" y="6" width="10" height="7.5" rx="1.5" fill="currentColor"/><path d="M3.3 6V4.3a2.7 2.7 0 0 1 5.4 0V6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+const UNLOCK='<svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><rect x="1" y="6" width="10" height="7.5" rx="1.5" fill="currentColor"/><path d="M3.3 6V4.3a2.7 2.7 0 0 1 5.3-.7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
 const GRIP='<svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true"><g fill="currentColor"><circle cx="2" cy="3" r="1.5"/><circle cx="8" cy="3" r="1.5"/><circle cx="2" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="2" cy="13" r="1.5"/><circle cx="8" cy="13" r="1.5"/></g></svg>';
 
 const S={cfg:blank(),lectures:new Map(),topics:new Map()};
@@ -324,14 +336,17 @@ function render(force){document.body.classList.toggle('nofile',!F.open);if(!F.op
     case'wk':return`<td class="wk">${esc(wk(l.date))}</td>`;
     case'date':return`<td class="dt"><input type="date" class="f" data-k="date" value="${esc(l.date)}" aria-label="Date"></td>`;
     case'day':return`<td class="day">${esc(fdate(l.date).split(',')[0])}</td>`;
-    case'time':return`<td class="tm"><input type="time" class="f" data-k="start" value="${esc(l.start)}" aria-label="Start time"><input type="time" class="f" data-k="end" value="${esc(l.end)}" aria-label="End time"></td>`;
+    case'time':return isBreak(l)?'<td class="tm"></td>':`<td class="tm"><input type="time" class="f" data-k="start" value="${esc(l.start)}" aria-label="Start time"><input type="time" class="f" data-k="end" value="${esc(l.end)}" aria-label="End time"></td>`;
     case'title':return S.cfg.wrap?`<td class="ttl"><textarea class="f" rows="1" data-k="title" placeholder="Lecture title" aria-label="Lecture title">${esc(l.title)}</textarea></td>`:`<td class="ttl"><input class="f" data-k="title" value="${esc(l.title)}" placeholder="Lecture title" aria-label="Lecture title"></td>`;
     case'loc':return`<td class="loc"><input class="f" data-k="loc" value="${esc(l.loc)}" placeholder="Room" aria-label="Location"></td>`;
-    case'topics':return`<td class="tp"><div class="drop" data-lec="${esc(l.id)}">${(groups.get(l.id)||[]).map(chip).join('')}</div></td>`;
+    case'topics':return isBreak(l)?`<td class="tp"><small>No class</small></td>`:`<td class="tp"><div class="drop" data-lec="${esc(l.id)}">${(groups.get(l.id)||[]).map(chip).join('')}</div></td>`;
     default:{const p=lp.find(x=>'lp:'+x.id===k);return p?`<td class="pc">${cell(p,l.props?.[p.id],'p:'+p.id)}</td>`:'<td></td>'}}};
-  $('#rows').innerHTML=ls.map((l,i)=>{const rc=COLORS[optColor(rowP,l.props?.[rowP?.id])];return`<tr data-id="${esc(l.id)}"${rc?` class="rc" style="--rc:${rc}"`:''}>
-    <td class="n"><span class="grip" title="Drag to move this lecture's title and topics to another date">${GRIP}</span>${i+1}</td>${vcols.map(([k])=>td(k,l).replace('<td','<td data-c="'+esc(k)+'"')).join('')}
-    <td class="act"><button class="x" data-act="dellec" aria-label="Delete lecture ${i+1}">×</button></td></tr>`}).join('');
+  const nums=lecNums(ls);
+  $('#rows').innerHTML=ls.map((l,i)=>{const rc=COLORS[optColor(rowP,l.props?.[rowP?.id])],brk=isBreak(l),lk=isLocked(l);
+    const cls=[rc?'rc':'',brk?'brk':'',lk?'lk':''].filter(Boolean).join(' ');
+    return`<tr data-id="${esc(l.id)}"${cls?` class="${cls}"`:''}${rc?` style="--rc:${rc}"`:''}>
+    <td class="n">${lk?`<span class="lockic" title="${brk?'Break: always stays on its date':'Locked: stays on this date when you move other lectures'}">${LOCK}</span>`:`<span class="grip" title="Drag to move this lecture's title and topics to another date">${GRIP}</span>`}${brk?'–':nums.get(l.id)}</td>${vcols.map(([k])=>td(k,l).replace('<td','<td data-c="'+esc(k)+'"')).join('')}
+    <td class="act">${brk?'':`<button class="x lockb" data-act="lock" aria-pressed="${!!l.locked}" title="${l.locked?'Unlock this date':'Lock to this date'}" aria-label="${l.locked?'Unlock':'Lock'} lecture ${nums.get(l.id)}">${l.locked?LOCK:UNLOCK}</button>`}<button class="x" data-act="dellec" aria-label="Delete ${brk?'break':'lecture '+nums.get(l.id)}">×</button></td></tr>`}).join('');
   applyWidths();autosize();
   $('#emptyMsg').innerHTML=!ls.length?`<div class="empty"><h2>Start with your lecture dates</h2><p class="muted">Import them from a calendar file (Outlook, Google or Apple Calendar), generate a weekly pattern, or add lectures one at a time. Then add topics on the right and drag them onto lectures.</p><button class="pri" data-act="import">Import dates</button></div>`:'';
   const unAll=groups.get('')||[],un=unAll.filter(x=>!q||match(x.t));
@@ -356,14 +371,16 @@ function bindSort(){sorts.forEach(s=>s.destroy());sorts=[];if(!window.Sortable)r
       setTimeout(()=>{render(true);if(openId===tid)openDrawer(tid)},80)}})));
   /* drag a whole lecture's content (title, topics, columns) to another date; dates, times and rooms stay put */
   const tb=$('#rows');
-  sorts.push(Sortable.create(tb,{group:'rows',handle:'.grip',draggable:'tr[data-id]',animation:150,delay:160,delayOnTouchOnly:true,
+  sorts.push(Sortable.create(tb,{group:'rows',handle:'.grip',draggable:'tr[data-id]',filter:'button,input,textarea,select,.drop',preventOnFilter:false,animation:150,delay:160,delayOnTouchOnly:true,
     onStart(){dragging=true},
     onEnd(e){dragging=false;if(e.oldIndex===e.newIndex){render(true);return}
-      const slots=lectures().map(l=>({date:l.date,start:l.start||'',end:l.end||'',loc:l.loc||''}));
-      const ids=[...tb.querySelectorAll('tr[data-id]')].map(r=>r.dataset.id),g=group();
-      ids.forEach((id,i)=>{const l=S.lectures.get(id),s=slots[i];if(!l||!s)return;
+      /* locked lectures and breaks keep their slot; everything else fills the free slots in the new order */
+      const all=lectures(),slots=all.map(l=>({date:l.date,start:l.start||'',end:l.end||'',loc:l.loc||''}));
+      const free=all.map((l,i)=>isLocked(l)?-1:i).filter(i=>i>=0);
+      const ids=[...tb.querySelectorAll('tr[data-id]')].map(r=>r.dataset.id).filter(id=>{const l=S.lectures.get(id);return l&&!isLocked(l)}),g=group();
+      ids.forEach((id,j)=>{const l=S.lectures.get(id),s=slots[free[j]];if(!l||!s)return;
         if(l.date!==s.date||(l.start||'')!==s.start||(l.end||'')!==s.end||(l.loc||'')!==s.loc)put('lectures',id,{...l,...s},g)});
-      setTimeout(()=>render(true),80);toast('Lecture moved. Dates and times stayed in place. Undo reverses it.')}}))}
+      setTimeout(()=>render(true),80);toast(all.some(isLocked)?'Lecture moved. Locked dates and breaks stayed in place.':'Lecture moved. Dates and times stayed in place. Undo reverses it.')}}))}
 
 /* ---------- events: schedule ---------- */
 $('#sched').addEventListener('change',e=>{const el=e.target;if(!el.classList.contains('f'))return;
@@ -372,6 +389,8 @@ $('#sched').addEventListener('change',e=>{const el=e.target;if(!el.classList.con
   pend=true});
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pend&&!busy())render()},0));
 $('#sched').addEventListener('click',e=>{const b=e.target.closest('[data-act]');
+  if(b?.dataset.act==='lock'){const id=b.closest('tr').dataset.id,l=S.lectures.get(id);if(l){put('lectures',id,{...l,locked:!l.locked});setTimeout(()=>render(true),60);
+    toast(l.locked?'Unlocked: this lecture moves with the others again.':'Locked: this lecture stays on its date when you move others.')}return}
   if(b?.dataset.act==='dellec'){const id=b.closest('tr').dataset.id,inLec=partsIn(id),n=inLec.length;
     ask('Delete this lecture?',n?`Its ${n} topic card${n>1?'s':''} will go back to the topic library.`:'',()=>{const g=group();
       for(const tid of new Set(inLec.map(x=>x.t.id)))putTopic(tid,t=>t.parts.forEach(p=>{if(p.lectureId===id)p.lectureId=null}),g);del('lectures',id,g);render(true)})}
@@ -391,6 +410,11 @@ $('#bAdd').onclick=()=>{const ls=lectures(),last=ls.filter(l=>l.date).pop();let 
   put('lectures',id,{date:ymd(d),title:'',start:last?.start||'',end:last?.end||'',loc:last?.loc||'',props:{}});render(true);
   setTimeout(()=>document.querySelector(`tr[data-id="${id}"] .ttl input`)?.focus(),30)};
 $('#search').addEventListener('input',()=>render(true));
+$('#bBreak').onclick=()=>{openModal(`<h2>Add a break</h2><p class="muted">A non-class day such as spring break, a holiday or a reading day. It always stays on its date, gets no lecture number and holds no topics. For a week-long break, add one row and put the dates in its name, or add a row per class day.</p>
+   <div class="grid2"><label class="f">Name<input id="bkN" value="Spring break"></label><label class="f">Date<input type="date" id="bkD"></label></div>
+   <div class="row-end"><button data-close class="ghost">Cancel</button><button id="bkGo" class="pri">Add break</button></div>`,m=>{
+   m.querySelector('#bkGo').onclick=()=>{const d=m.querySelector('#bkD').value;if(!d){toast('Pick a date for the break.');return}
+     put('lectures',uid('l'),{kind:'break',date:d,title:m.querySelector('#bkN').value.trim()||'No class',start:'',end:'',loc:'',props:{}});closeModal();render(true);toast('Break added')}})};
 const newTopic=(name,order)=>({name,color:null,props:{},parts:[{id:uid('p'),lectureId:null,order,note:''}]});
 function addTopics(){const ta=$('#newTopic'),names=ta.value.split(/\n/).map(s=>s.trim()).filter(Boolean);if(!names.length)return;
   let max=maxOrder(null);const g=group();
@@ -408,7 +432,7 @@ function ask(title,msg,ok){openModal(`<h2>${esc(title)}</h2><p class="muted">${e
 
 /* ---------- topic drawer ---------- */
 let openId=null,dT=null;
-function lecOptions(sel){return`<option value="">Unassigned (topic library)</option>`+lectures().map((l,i)=>`<option value="${esc(l.id)}" ${l.id===sel?'selected':''}>${i+1}. ${esc(fdate(l.date))}${l.title?' · '+esc(l.title):''}</option>`).join('')}
+function lecOptions(sel){const ls=lectures(),nums=lecNums(ls);return`<option value="">Unassigned (topic library)</option>`+ls.filter(l=>!isBreak(l)).map(l=>`<option value="${esc(l.id)}" ${l.id===sel?'selected':''}>${nums.get(l.id)}. ${esc(fdate(l.date))}${l.title?' · '+esc(l.title):''}</option>`).join('')}
 function openDrawer(id){const t=S.topics.get(id);if(!t)return;openId=id;const d=$('#drawer');rankOf=new Map(lectures().map((l,i)=>[l.id,i]));
   const ps=[...(t.parts||[])].sort((a,b)=>rank(a)-rank(b)||(a.order||0)-(b.order||0)),multi=ps.length>1;
   d.innerHTML=`<div class="dtop"><small>Topic</small><button class="ghost" id="dClose">Close</button></div>
@@ -578,7 +602,7 @@ function importDialog(){let occ=[],allOcc=null,tab='ics';
    const go=m.querySelector('#iGo');
    const sel=()=>tab==='ics'?[...m.querySelectorAll('.occ input:checked')].map(c=>occ[+c.dataset.i]):weekly();
    const upd=()=>{const n=sel().length;go.disabled=!n;go.textContent=n?`Import ${n} lecture${n>1?'s':''}`:'Import'};
-   const exist=new Set(lectures().map(l=>l.date+'|'+(l.start||'')));
+   const exist=new Set(lectures().map(l=>l.date+'|'+(l.start||''))),breaks=new Set(lectures().filter(isBreak).map(l=>l.date));
    const showOcc=()=>{const q=m.querySelector('#iq').value.trim().toLowerCase(),res=m.querySelector('#iRes');
      if(!allOcc){res.innerHTML='';upd();return}occ=allOcc.filter(o=>!q||o.sum.toLowerCase().includes(q));
      res.innerHTML=`<p style="margin:12px 0 0"><b>${occ.length}</b> matching event${occ.length===1?'':'s'} found${q?` for “${esc(q)}”`:''}. Dates already in your schedule are unticked.</p>
@@ -592,7 +616,7 @@ function importDialog(){let occ=[],allOcc=null,tab='ics';
    m.querySelector('#pWk').addEventListener('input',upd);
    function weekly(){const a=pd(m.querySelector('#wa').value),b=pd(m.querySelector('#wb').value),dows=[...m.querySelectorAll('[data-dow]:checked')].map(c=>+c.dataset.dow);
      const s=m.querySelector('#ws').value,e=m.querySelector('#we').value,out=[];if(!a||!b||!dows.length||b<a){m.querySelector('#wInfo').textContent='';return out}
-     for(let d=new Date(a);d<=b&&out.length<400;d.setDate(d.getDate()+1))if(dows.includes(d.getDay())&&!exist.has(ymd(d)+'|'+s))out.push({date:ymd(d),start:s,end:e,sum:'',loc:''});
+     for(let d=new Date(a);d<=b&&out.length<400;d.setDate(d.getDate()+1))if(dows.includes(d.getDay())&&!exist.has(ymd(d)+'|'+s)&&!breaks.has(ymd(d)))out.push({date:ymd(d),start:s,end:e,sum:'',loc:''});
      m.querySelector('#wInfo').textContent=out.length+' new dates. You can delete holidays afterwards.';return out}
    m.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;m.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x===b));
      m.querySelector('#pIcs').hidden=tab!=='ics';m.querySelector('#pWk').hidden=tab!=='wk';upd()});
@@ -611,10 +635,10 @@ const lines=a=>a.some(Boolean)?a.map(x=>x||'–').join('\n'):'';
 const pv=(p,v)=>p?.type==='checkbox'?(v?'Yes':''):String(v??'');
 /* returns {rows, fills}: fills[r][c] = [r,g,b] or null */
 function expData(sel){const ls=lectures(),wk=weekOf(ls),groups=byLecture();rankOf=new Map(ls.map((l,i)=>[l.id,i]));
-  const rowP=S.cfg.lprops.find(p=>p.id===S.cfg.rowColorBy),rows=[],fills=[];
-  ls.forEach((l,i)=>{const ps=groups.get(l.id)||[],rowFill=tint(optColor(rowP,l.props?.[rowP?.id]),.18);const r=[],f=[];
+  const rowP=S.cfg.lprops.find(p=>p.id===S.cfg.rowColorBy),rows=[],fills=[],nums=lecNums(ls);
+  ls.forEach((l,i)=>{const ps=groups.get(l.id)||[],rowFill=isBreak(l)?tint('grey',.18):tint(optColor(rowP,l.props?.[rowP?.id]),.18);const r=[],f=[];
     for(const k of sel){let v='',fill=rowFill;
-      if(k==='n')v=i+1;else if(k==='wk')v=wk(l.date);
+      if(k==='n')v=nums.get(l.id)??'';else if(k==='wk')v=wk(l.date);
       else if(k==='date'){const d=pd(l.date);v=d?MON[d.getMonth()]+' '+d.getDate():''}
       else if(k==='day'){const d=pd(l.date);v=d?DAYS[d.getDay()]:''}
       else if(k==='time')v=ftime(l);else if(k==='title')v=l.title||'';else if(k==='loc')v=l.loc||'';

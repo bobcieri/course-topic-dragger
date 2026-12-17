@@ -81,6 +81,10 @@ Then choose where to save the new file. A typical new term: open last year's fil
 
 **Reorder lectures:** drag the handle (⋮⋮) next to a lecture's number to move that lecture's title, topics and column values to another date. The dates, times and locations stay in place, and the lectures in between shift by one. Undo reverses it.
 
+**Lock a date:** click the lock button at the right end of a lecture row (e.g. for an exam). A locked lecture shows a lock instead of a drag handle and stays on its date when you move other lectures; they flow around it. Click again to unlock.
+
+**Breaks and non-class days:** **+ Break** adds a placeholder row such as Spring break, a holiday or a reading day. Breaks are always locked, get no lecture number (numbering skips them), hold no topics, and appear in the export with a grey fill. For a week-long break, add one row with the dates in its name, or one row per class day. The weekly-pattern import skips dates that already have a break.
+
 You can also add lectures one at a time with **+ Lecture**. Click a date or title to edit it. **×** deletes a lecture, and its topics go back to the library.
 
 ### Topics
@@ -200,6 +204,7 @@ Plain JSON, so you can also read or edit it with code (Python, R…). Version 2:
 ```
 
 - `hidden` lists the schedule columns hidden under View (`wk`, `date`, `day`, `time`, `title`, `loc`, `topics`, or `lp:<column id>`); `compact` and `wrap` are the View layout options; `widths` holds column widths in pixels, keyed the same way.
+- A lecture with `"locked": true` stays on its date when others are reordered; `"kind": "break"` marks a break row (always locked, no number, no topics).
 - Every topic has at least one part. A part with `lectureId: null` is in the topic library.
 - `order` sets the order of cards within a lecture: lower comes first.
 - Field values live in each topic's or lecture's `props`, keyed by the field's `id` (renaming a field keeps its id, so values stay put).
