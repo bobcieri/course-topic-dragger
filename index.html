@@ -74,6 +74,7 @@ body.over::after{content:"Drop a .cplan file to open it";position:fixed;inset:12
   <button id="fRecent">Recent</button>
   <input type="file" id="fileIn" accept=".cplan,.json,application/json" hidden>
 </nav>
+<nav class="tabs viewtabs" role="tablist" aria-label="View"><button role="tab" data-view="sched" aria-selected="true">Schedule</button><button role="tab" data-view="cal" aria-selected="false">Calendar</button></nav>
 <section id="start" aria-label="Start">
   <h2>Open a course</h2>
   <p class="muted">Each course is one <b>.cplan</b> file. Keep them anywhere, such as a Dropbox folder. Nothing is uploaded: the file stays on your computer.</p>
@@ -106,6 +107,7 @@ tr.brk td{background:repeating-linear-gradient(135deg,var(--soft) 0 10px,transpa
 tr.brk td.ttl input,tr.brk td.ttl textarea{font-style:italic}
 tr.brk td.n{color:var(--mute)}
 .lockb{font-size:14px}.lockb[aria-pressed=true]{opacity:1;color:var(--red)}
+.numb{font-size:15px;font-weight:800}.numb[aria-pressed=true]{opacity:1;color:var(--red);text-decoration:line-through}
 td.act{white-space:nowrap}
 td.wk{font-size:13px;color:var(--mute);padding-top:14px;width:1%}
 td input{border-color:transparent;padding:6px 6px;background:transparent}
@@ -151,6 +153,8 @@ body.dragging .drop{border-color:var(--line);background:var(--soft)}
 #libList{min-height:120px;flex-direction:column;flex-wrap:nowrap;background:var(--bg);border:1px dashed var(--line);padding:8px;margin-top:10px}
 #libList .chip{width:100%}
 #libHint{font-size:13px;color:var(--mute);margin:6px 0 0}
+.libtabs{margin:12px 0 8px!important}.libtabs button{min-height:36px;padding:4px 12px;font-size:14px}
+#libList.allmode .chip{cursor:copy}
 </style>
   <aside id="lib" aria-label="Topic library">
     <h2>Topics</h2>
@@ -159,13 +163,31 @@ body.dragging .drop{border-color:var(--line);background:var(--soft)}
       <textarea id="newTopic" aria-label="New topic names, one per line" placeholder="New topic (paste several, one per line)"></textarea>
       <button id="bNewTopic" class="pri">Add</button>
     </div>
+    <div class="tabs libtabs" role="tablist" aria-label="Which topics"><button role="tab" data-lm="un" aria-selected="true">Unassigned</button><button role="tab" data-lm="all" aria-selected="false">All topics</button></div>
     <input id="search" type="search" placeholder="Search all topics" aria-label="Search topics">
     <div id="libList" class="drop" data-lec=""></div>
-    <p id="libHint">Unassigned topics. Drag cards onto a lecture row, or back here. Click a card for its details.</p>
+    <p id="libHint"></p>
   </aside>
 </main>
 
 <style>
+.viewtabs{padding:0 clamp(16px,3vw,32px);margin:0!important;border-bottom:0!important}
+body.nofile .viewtabs,body.nofile #cal{display:none!important}
+#cal{display:none;padding:10px clamp(16px,3vw,32px) 60px;border-top:3px solid var(--ink)}
+body.calview #cal{display:block}body.calview .app{display:none}
+.calbar{display:flex;gap:6px 18px;align-items:center;flex-wrap:wrap}
+.month h3{font-stretch:112%;font-size:26px;line-height:1.1;margin:22px 0 8px}
+.cgrid{display:grid;grid-template-columns:minmax(0,.55fr) repeat(5,minmax(0,1fr)) minmax(0,.55fr);border-left:1px solid var(--line);border-top:1px solid var(--line);min-width:680px}
+.cdh{font-size:12px;color:var(--mute);padding:4px 6px;border-right:1px solid var(--line);border-bottom:1px solid var(--ink);font-weight:700}
+.cday{min-height:92px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:4px;display:flex;flex-direction:column;gap:4px}
+.cday.we{background:color-mix(in srgb,var(--soft) 55%,var(--bg))}.cday.out{background:var(--soft)}.cday.out .cdn{opacity:.4}
+.cdn{font-size:12px;font-weight:700;align-self:flex-start;padding:0 4px}.cday.today .cdn{background:var(--red);color:#fff}
+.ce{display:block;text-align:left;width:100%;min-height:0;padding:4px 6px;border:0;border-left:3px solid var(--rc,var(--ink));background:color-mix(in srgb,var(--rc,var(--ink)) 9%,var(--bg));font-weight:500;font-size:13px;line-height:1.25;cursor:pointer;color:var(--ink)}
+.ce:hover{background:color-mix(in srgb,var(--rc,var(--ink)) 18%,var(--bg))}
+.ce b{font-weight:800}.ce small{display:block;font-size:11.5px;font-weight:400}.ce svg{vertical-align:-1px;margin-left:4px;width:9px;height:11px}
+.ce ul{margin:3px 0 0;padding:0;list-style:none}.ce li{font-size:11.5px;font-weight:400;border-left:3px solid var(--c,var(--line));padding-left:4px;margin-top:2px}
+.ce.brk{border-left-color:var(--mute);background:repeating-linear-gradient(135deg,var(--soft) 0 8px,transparent 8px 16px);font-style:italic;cursor:default}
+tr.flash td{animation:flash 1.8s ease-out}@keyframes flash{from{background:color-mix(in srgb,var(--red) 28%,var(--bg))}}
 #veil{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;z-index:20}
 #veil.on{display:block}
 #modal{position:fixed;inset:5vh 50% auto auto;transform:translateX(50%);width:min(760px,94vw);max-height:90vh;overflow:auto;background:var(--bg);border-top:8px solid var(--ink);padding:22px clamp(16px,3vw,28px);z-index:24;display:none;box-shadow:0 10px 40px rgb(0 0 0/.25)}
@@ -201,6 +223,10 @@ label.f>*{margin-top:4px;color:var(--ink);font-weight:400}
 details{margin-top:10px;font-size:14px}summary{cursor:pointer;font-weight:600;min-height:32px}
 details ol{padding-left:20px;margin:6px 0}
 </style>
+<section id="cal" aria-label="Calendar">
+  <div class="calbar"><label class="cardchk"><input type="checkbox" id="calT">Show topics</label><small>Click a lecture to jump to it in the schedule.</small></div>
+  <div id="calBody" class="scroll"></div>
+</section>
 <div id="veil"></div>
 <div id="modal" role="dialog" aria-modal="true"></div>
 
@@ -253,7 +279,7 @@ const blank=()=>({course:'',lprops:[],tprops:DEF_T(),rowColorBy:'',hidden:['loc'
 const VERSION=2;
 const isBreak=l=>l&&l.kind==='break',isLocked=l=>isBreak(l)||!!(l&&l.locked);
 /* lecture numbers skip breaks */
-function lecNums(ls){const m=new Map();let n=0;for(const l of ls)if(!isBreak(l))m.set(l.id,++n);return m}
+function lecNums(ls){const m=new Map();let n=0;for(const l of ls)if(!isBreak(l)&&!l.nonum)m.set(l.id,++n);return m}
 const LOCK='<svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><rect x="1" y="6" width="10" height="7.5" rx="1.5" fill="currentColor"/><path d="M3.3 6V4.3a2.7 2.7 0 0 1 5.4 0V6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
 const UNLOCK='<svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><rect x="1" y="6" width="10" height="7.5" rx="1.5" fill="currentColor"/><path d="M3.3 6V4.3a2.7 2.7 0 0 1 5.3-.7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
 const GRIP='<svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true"><g fill="currentColor"><circle cx="2" cy="3" r="1.5"/><circle cx="8" cy="3" r="1.5"/><circle cx="2" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="2" cy="13" r="1.5"/><circle cx="8" cy="13" r="1.5"/></g></svg>';
@@ -262,6 +288,7 @@ const S={cfg:blank(),lectures:new Map(),topics:new Map()};
 const F={open:false,handle:null,name:'',rid:null,dirty:false,saving:false};
 let U=[],pend=false,dragging=false,sorts=[],autoT=null;
 const canFS='showSaveFilePicker' in window;
+let libMode='un';try{libMode=localStorage.getItem('cp-lib')==='all'?'all':'un'}catch{}
 let auto=false;try{auto=localStorage.getItem('cp-auto')==='1'}catch{}
 
 function toast(m,ms=2600){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),ms)}
@@ -345,12 +372,29 @@ function render(force){document.body.classList.toggle('nofile',!F.open);if(!F.op
   $('#rows').innerHTML=ls.map((l,i)=>{const rc=COLORS[optColor(rowP,l.props?.[rowP?.id])],brk=isBreak(l),lk=isLocked(l);
     const cls=[rc?'rc':'',brk?'brk':'',lk?'lk':''].filter(Boolean).join(' ');
     return`<tr data-id="${esc(l.id)}"${cls?` class="${cls}"`:''}${rc?` style="--rc:${rc}"`:''}>
-    <td class="n">${lk?`<span class="lockic" title="${brk?'Break: always stays on its date':'Locked: stays on this date when you move other lectures'}">${LOCK}</span>`:`<span class="grip" title="Drag to move this lecture's title and topics to another date">${GRIP}</span>`}${brk?'–':nums.get(l.id)}</td>${vcols.map(([k])=>td(k,l).replace('<td','<td data-c="'+esc(k)+'"')).join('')}
-    <td class="act">${brk?'':`<button class="x lockb" data-act="lock" aria-pressed="${!!l.locked}" title="${l.locked?'Unlock this date':'Lock to this date'}" aria-label="${l.locked?'Unlock':'Lock'} lecture ${nums.get(l.id)}">${l.locked?LOCK:UNLOCK}</button>`}<button class="x" data-act="dellec" aria-label="Delete ${brk?'break':'lecture '+nums.get(l.id)}">×</button></td></tr>`}).join('');
+    <td class="n">${lk?`<span class="lockic" title="${brk?'Break: always stays on its date':'Locked: stays on this date when you move other lectures'}">${LOCK}</span>`:`<span class="grip" title="Drag to move this lecture's title and topics to another date">${GRIP}</span>`}${nums.get(l.id)??'–'}</td>${vcols.map(([k])=>td(k,l).replace('<td','<td data-c="'+esc(k)+'"')).join('')}
+    <td class="act">${brk?'':`<button class="x numb" data-act="num" aria-pressed="${!!l.nonum}" title="${l.nonum?'Give this date a lecture number again':'Skip this date in lecture numbering (e.g. an exam)'}" aria-label="${l.nonum?'Number':'Don\'t number'} this date">#</button>`}${brk?'':`<button class="x lockb" data-act="lock" aria-pressed="${!!l.locked}" title="${l.locked?'Unlock this date':'Lock to this date'}" aria-label="${l.locked?'Unlock':'Lock'} ${esc(l.title||'this lecture')}">${l.locked?LOCK:UNLOCK}</button>`}<button class="x" data-act="dellec" aria-label="Delete ${brk?'break':esc(l.title||'this lecture')}">×</button></td></tr>`}).join('');
   applyWidths();autosize();
+  document.body.classList.toggle('calview',view==='cal');document.querySelectorAll('.viewtabs [data-view]').forEach(b=>b.setAttribute('aria-selected',b.dataset.view===view));if(view==='cal')renderCal();
   $('#emptyMsg').innerHTML=!ls.length?`<div class="empty"><h2>Start with your lecture dates</h2><p class="muted">Import them from a calendar file (Outlook, Google or Apple Calendar), generate a weekly pattern, or add lectures one at a time. Then add topics on the right and drag them onto lectures.</p><button class="pri" data-act="import">Import dates</button></div>`:'';
-  const unAll=groups.get('')||[],un=unAll.filter(x=>!q||match(x.t));
-  $('#libList').innerHTML=un.map(chip).join('')||`<small style="padding:8px">${q?'No unassigned topics match.':'No unassigned topics.'}</small>`;
+  const unAll=groups.get('')||[],lib=$('#libList');
+  document.querySelectorAll('.libtabs [data-lm]').forEach(b=>b.setAttribute('aria-selected',b.dataset.lm===libMode));
+  lib.classList.toggle('allmode',libMode==='all');
+  if(libMode==='all'){
+    /* every topic once, marked with where it's used; dragging one onto a date adds it there */
+    const where=t=>[...new Set((t.parts||[]).map(p=>validLec(p.lectureId)).filter(Boolean))].sort((a,b)=>rankOf.get(a)-rankOf.get(b))
+      .map(id=>{const n=nums.get(id);if(n)return String(n);const l=S.lectures.get(id),d=pd(l?.date);return d?MON[d.getMonth()]+' '+d.getDate():'–'});
+    const allChip=t=>{const w=where(t),c=COLORS[t.color],fp=(t.parts||[])[0];
+      const sub=[w.length?(w.length>1?'Lectures ':'Lecture ')+w.join(', '):'Unassigned',...cardF.map(f=>{const v=t.props?.[f.id];return f.type==='checkbox'?(v?f.name:''):v})].filter(Boolean).join(' · ');
+      return`<div class="chip${match(t)?' hit':''}" data-t="${esc(t.id)}" data-p="${esc(fp?.id||'')}" tabindex="0"${c?` data-c style="--c:${c}"`:''}><b>${esc(t.name||'Untitled topic')}</b><small>${esc(sub)}</small></div>`};
+    const all=topicArr().filter(t=>!q||match(t)).sort((a,b)=>(a.name||'').localeCompare(b.name||'',undefined,{sensitivity:'base'}));
+    lib.innerHTML=all.map(allChip).join('')||`<small style="padding:8px">${q?'No topics match.':'No topics yet.'}</small>`;
+    $('#libHint').textContent='All topics, A–Z. Drag one onto a lecture to add it there too; it keeps its other dates. Click a card for its details.';
+  }else{
+    const un=unAll.filter(x=>!q||match(x.t));
+    lib.innerHTML=un.map(chip).join('')||`<small style="padding:8px">${q?'No unassigned topics match.':'No unassigned topics.'}</small>`;
+    $('#libHint').textContent='Unassigned topics. Drag cards onto a lecture row, or back here. Click a card for its details.';
+  }
   $('#libCount').textContent=S.topics.size+' topics · '+unAll.length+' unassigned';
   $('#count').textContent=ls.length?ls.length+' lectures':'';
   if(document.activeElement!==$('#course'))$('#course').value=S.cfg.course||'';
@@ -358,20 +402,25 @@ function render(force){document.body.classList.toggle('nofile',!F.open);if(!F.op
 
 const ordOf=ch=>S.topics.get(ch.dataset.t)?.parts?.find(x=>x.id===ch.dataset.p)?.order||0;
 function bindSort(){sorts.forEach(s=>s.destroy());sorts=[];if(!window.Sortable)return;
-  document.querySelectorAll('.drop').forEach(el=>sorts.push(Sortable.create(el,{
-    group:{name:'topics',pull:(to,from,dragEl,evt)=>evt&&evt.altKey?'clone':true},animation:150,draggable:'.chip',delay:160,delayOnTouchOnly:true,
+  document.querySelectorAll('.drop').forEach(el=>{const allList=el.id==='libList'&&libMode==='all';sorts.push(Sortable.create(el,{
+    group:allList?{name:'topics',pull:'clone',put:false}:{name:'topics',pull:(to,from,dragEl,evt)=>evt&&evt.altKey?'clone':true},sort:!allList,animation:150,draggable:'.chip',delay:160,delayOnTouchOnly:true,
     onStart(){dragging=true;document.body.classList.add('dragging')},
     onEnd(e){dragging=false;document.body.classList.remove('dragging');const tid=e.item.dataset.t,pid=e.item.dataset.p,t=S.topics.get(tid);
       if(!t){render(true);return}
+      const fromAll=e.from.id==='libList'&&e.from.classList.contains('allmode');if(fromAll&&e.to===e.from){render(true);return}
       const lec=e.to.dataset.lec||null,chips=[...e.to.querySelectorAll('.chip')],i=chips.indexOf(e.item);
       const a=i>0?ordOf(chips[i-1]):null,b=i>=0&&i<chips.length-1?ordOf(chips[i+1]):null;
       const order=a!=null&&b!=null?(a+b)/2:a!=null?a+1024:b!=null?b-1024:1024;
-      if(e.pullMode==='clone'&&e.from!==e.to){putTopic(tid,n=>n.parts.push({id:uid('p'),lectureId:lec,order,note:''}));toast('Added another part of “'+(t.name||'topic')+'”')}
+      if(fromAll){if(!lec){render(true);return}
+        /* reuse an unplaced part if the topic has one, otherwise add another part */
+        let added=false;putTopic(tid,n=>{const f=n.parts.find(p=>!validLec(p.lectureId));if(f){f.lectureId=lec;f.order=order}else{n.parts.push({id:uid('p'),lectureId:lec,order,note:''});added=true}});
+        toast(added?'Added “'+(t.name||'topic')+'” to this date too. Its parts share the same details.':'Placed “'+(t.name||'topic')+'”')}
+      else if(e.pullMode==='clone'&&e.from!==e.to){putTopic(tid,n=>n.parts.push({id:uid('p'),lectureId:lec,order,note:''}));toast('Added another part of “'+(t.name||'topic')+'”')}
       else putTopic(tid,n=>{const p=n.parts.find(x=>x.id===pid);if(p){p.lectureId=lec;p.order=order}});
-      setTimeout(()=>{render(true);if(openId===tid)openDrawer(tid)},80)}})));
+      setTimeout(()=>{render(true);if(openId===tid)openDrawer(tid)},80)}}))});
   /* drag a whole lecture's content (title, topics, columns) to another date; dates, times and rooms stay put */
   const tb=$('#rows');
-  sorts.push(Sortable.create(tb,{group:'rows',handle:'.grip',draggable:'tr[data-id]',filter:'button,input,textarea,select,.drop',preventOnFilter:false,animation:150,delay:160,delayOnTouchOnly:true,
+  sorts.push(Sortable.create(tb,{group:'rows',handle:'.grip',draggable:'tr[data-id]',animation:150,delay:160,delayOnTouchOnly:true,
     onStart(){dragging=true},
     onEnd(e){dragging=false;if(e.oldIndex===e.newIndex){render(true);return}
       /* locked lectures and breaks keep their slot; everything else fills the free slots in the new order */
@@ -389,6 +438,8 @@ $('#sched').addEventListener('change',e=>{const el=e.target;if(!el.classList.con
   pend=true});
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pend&&!busy())render()},0));
 $('#sched').addEventListener('click',e=>{const b=e.target.closest('[data-act]');
+  if(b?.dataset.act==='num'){const id=b.closest('tr').dataset.id,l=S.lectures.get(id);if(l){put('lectures',id,{...l,nonum:!l.nonum});setTimeout(()=>render(true),60);
+    toast(l.nonum?'This date has a lecture number again.':'No number for this date. The lectures around it renumber straight through.')}return}
   if(b?.dataset.act==='lock'){const id=b.closest('tr').dataset.id,l=S.lectures.get(id);if(l){put('lectures',id,{...l,locked:!l.locked});setTimeout(()=>render(true),60);
     toast(l.locked?'Unlocked: this lecture moves with the others again.':'Locked: this lecture stays on its date when you move others.')}return}
   if(b?.dataset.act==='dellec'){const id=b.closest('tr').dataset.id,inLec=partsIn(id),n=inLec.length;
@@ -410,6 +461,7 @@ $('#bAdd').onclick=()=>{const ls=lectures(),last=ls.filter(l=>l.date).pop();let 
   put('lectures',id,{date:ymd(d),title:'',start:last?.start||'',end:last?.end||'',loc:last?.loc||'',props:{}});render(true);
   setTimeout(()=>document.querySelector(`tr[data-id="${id}"] .ttl input`)?.focus(),30)};
 $('#search').addEventListener('input',()=>render(true));
+document.querySelector('.libtabs').addEventListener('click',e=>{const b=e.target.closest('[data-lm]');if(!b)return;libMode=b.dataset.lm;try{localStorage.setItem('cp-lib',libMode)}catch{}render(true)});
 $('#bBreak').onclick=()=>{openModal(`<h2>Add a break</h2><p class="muted">A non-class day such as spring break, a holiday or a reading day. It always stays on its date, gets no lecture number and holds no topics. For a week-long break, add one row and put the dates in its name, or add a row per class day.</p>
    <div class="grid2"><label class="f">Name<input id="bkN" value="Spring break"></label><label class="f">Date<input type="date" id="bkD"></label></div>
    <div class="row-end"><button data-close class="ghost">Cancel</button><button id="bkGo" class="pri">Add break</button></div>`,m=>{
@@ -432,7 +484,7 @@ function ask(title,msg,ok){openModal(`<h2>${esc(title)}</h2><p class="muted">${e
 
 /* ---------- topic drawer ---------- */
 let openId=null,dT=null;
-function lecOptions(sel){const ls=lectures(),nums=lecNums(ls);return`<option value="">Unassigned (topic library)</option>`+ls.filter(l=>!isBreak(l)).map(l=>`<option value="${esc(l.id)}" ${l.id===sel?'selected':''}>${nums.get(l.id)}. ${esc(fdate(l.date))}${l.title?' · '+esc(l.title):''}</option>`).join('')}
+function lecOptions(sel){const ls=lectures(),nums=lecNums(ls);return`<option value="">Unassigned (topic library)</option>`+ls.filter(l=>!isBreak(l)).map(l=>`<option value="${esc(l.id)}" ${l.id===sel?'selected':''}>${nums.get(l.id)??'–'}. ${esc(fdate(l.date))}${l.title?' · '+esc(l.title):''}</option>`).join('')}
 function openDrawer(id){const t=S.topics.get(id);if(!t)return;openId=id;const d=$('#drawer');rankOf=new Map(lectures().map((l,i)=>[l.id,i]));
   const ps=[...(t.parts||[])].sort((a,b)=>rank(a)-rank(b)||(a.order||0)-(b.order||0)),multi=ps.length>1;
   d.innerHTML=`<div class="dtop"><small>Topic</small><button class="ghost" id="dClose">Close</button></div>
@@ -491,6 +543,31 @@ const fieldSizing=window.CSS&&CSS.supports('field-sizing','content');
 function autosize(el){if(fieldSizing)return;(el?[el]:document.querySelectorAll('#sched td textarea.f')).forEach(t=>{t.style.height='auto';t.style.height=t.scrollHeight+'px'})}
 $('#sched').addEventListener('input',e=>{if(e.target.matches('td textarea.f'))autosize(e.target)});
 $('#sched').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&e.target.matches('td textarea.f')){e.preventDefault();e.target.blur()}});
+
+/* ---------- calendar tab ---------- */
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+let view='sched',calTopics=false;try{view=localStorage.getItem('cp-view')==='cal'?'cal':'sched';calTopics=localStorage.getItem('cp-calT')==='1'}catch{}
+function renderCal(){const ls=lectures(),nums=lecNums(ls),groups=byLecture(),box=$('#calBody');rankOf=new Map(ls.map((l,i)=>[l.id,i]));
+  $('#calT').checked=calTopics;
+  const dated=ls.filter(l=>l.date);if(!dated.length){box.innerHTML='<p class="muted">No lecture dates yet. Import or add lectures on the Schedule tab.</p>';return}
+  const rowP=S.cfg.lprops.find(p=>p.id===S.cfg.rowColorBy),byDate=new Map(),today=ymd(new Date());
+  for(const l of dated){if(!byDate.has(l.date))byDate.set(l.date,[]);byDate.get(l.date).push(l)}
+  const item=l=>{if(isBreak(l))return`<div class="ce brk">${esc(l.title||'No class')}</div>`;
+    const rc=COLORS[optColor(rowP,l.props?.[rowP?.id])],n=nums.get(l.id),ps=groups.get(l.id)||[];
+    return`<button class="ce" data-id="${esc(l.id)}"${rc?` style="--rc:${rc}"`:''}>${n?`<b>${n}.</b> `:''}${esc(l.title||'Untitled lecture')}${l.locked?LOCK:''}${l.start?`<small>${esc(ftime(l))}</small>`:''}${calTopics&&ps.length?`<ul>${ps.map(x=>`<li${COLORS[x.t.color]?` style="--c:${COLORS[x.t.color]}"`:''}>${esc((x.t.name||'')+partLabel(x.t,x.p))}</li>`).join('')}</ul>`:''}</button>`};
+  const first=pd(dated[0].date),last=pd(dated[dated.length-1].date);let html='';
+  for(let m=new Date(first.getFullYear(),first.getMonth(),1);m<=last;m=new Date(m.getFullYear(),m.getMonth()+1,1)){
+    const end=new Date(m.getFullYear(),m.getMonth()+1,0),s=new Date(m.getFullYear(),m.getMonth(),1-m.getDay()),e=new Date(end.getFullYear(),end.getMonth(),end.getDate()+(6-end.getDay()));
+    html+=`<section class="month"><h3>${MONTHS[m.getMonth()]} ${m.getFullYear()}</h3><div class="cgrid">${DAYS.map(d=>`<div class="cdh">${d}</div>`).join('')}`;
+    for(let d=new Date(s);d<=e;d.setDate(d.getDate()+1)){const k=ymd(d),inM=d.getMonth()===m.getMonth(),we=d.getDay()%6===0;
+      html+=`<div class="cday${inM?'':' out'}${we?' we':''}${k===today?' today':''}"><span class="cdn">${d.getDate()}</span>${inM?(byDate.get(k)||[]).map(item).join(''):''}</div>`}
+    html+='</div></section>'}
+  box.innerHTML=html}
+function setView(v){view=v;try{localStorage.setItem('cp-view',v)}catch{}document.querySelectorAll('.viewtabs [data-view]').forEach(b=>b.setAttribute('aria-selected',b.dataset.view===v));render(true)}
+document.querySelector('.viewtabs').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b)setView(b.dataset.view)});
+$('#calT').onchange=e=>{calTopics=e.target.checked;try{localStorage.setItem('cp-calT',calTopics?'1':'0')}catch{}renderCal()};
+$('#calBody').addEventListener('click',e=>{const c=e.target.closest('.ce[data-id]');if(!c)return;const id=c.dataset.id;setView('sched');
+  setTimeout(()=>{const tr=document.querySelector(`#rows tr[data-id="${CSS.escape(id)}"]`);if(!tr)return;tr.scrollIntoView({block:'center',behavior:'smooth'});tr.classList.add('flash');setTimeout(()=>tr.classList.remove('flash'),1900)},50)});
 
 /* ---------- view: show/hide columns ---------- */
 const viewCols=()=>[['wk','Week'],['date','Date'],['day','Day'],['time','Time'],['title','Title'],['loc','Location'],...S.cfg.lprops.map(p=>['lp:'+p.id,p.name]),['topics','Topics']];

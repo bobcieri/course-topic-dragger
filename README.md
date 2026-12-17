@@ -83,16 +83,22 @@ Then choose where to save the new file. A typical new term: open last year's fil
 
 **Lock a date:** click the lock button at the right end of a lecture row (e.g. for an exam). A locked lecture shows a lock instead of a drag handle and stays on its date when you move other lectures; they flow around it. Click again to unlock.
 
+**No number:** click the **#** button at the right end of a row to leave that date out of the lecture numbering, e.g. for an exam. Lecture numbers always follow date order and skip breaks and unnumbered dates, so the lectures around them number straight through (…6, 7, –, 8…). An unnumbered lecture can still hold topics; combine it with the lock to keep an exam fixed on its date.
+
 **Breaks and non-class days:** **+ Break** adds a placeholder row such as Spring break, a holiday or a reading day. Breaks are always locked, get no lecture number (numbering skips them), hold no topics, and appear in the export with a grey fill. For a week-long break, add one row with the dates in its name, or one row per class day. The weekly-pattern import skips dates that already have a break.
 
 You can also add lectures one at a time with **+ Lecture**. Click a date or title to edit it. **×** deletes a lecture, and its topics go back to the library.
+
+### Calendar view
+The **Calendar** tab (next to **Schedule**) shows month grids for the whole term: each lecture's number, title and time on its day, in its row color, with breaks striped and locked lectures marked. Tick **Show topics** to list each lecture's topics in their colors. Click a lecture to jump to its row in the schedule. The calendar is for viewing; make changes on the Schedule tab.
 
 ### Topics
 - Add topics in the right-hand panel. Paste several lines to add several topics at once.
 - **Drag** cards onto a lecture, between lectures, or back to the library. This works on touchscreens too: press and hold briefly.
 - **Click** a card to open its panel: name, color, lecture, and all of its fields.
 - **Color:** pick one of ten colors in the topic panel. It shows on the card.
-- **Search** highlights matching topics in the schedule and filters the library.
+- **Unassigned | All topics:** the switch at the top of the Topics panel. *Unassigned* lists topics not yet on any lecture; drag them onto a date, or drag a card back here to unassign it. *All topics* lists every topic A–Z with where it's used ("Lectures 3, 7"). Dragging a topic from the All list onto a lecture **adds it to that date** and keeps its other dates: it becomes another linked part, or simply gets placed if it wasn't used anywhere yet. To *move* a topic instead, drag its card from the lecture it's on.
+- **Search** highlights matching topics in the schedule and filters the library (all topics when *All topics* is on).
 - **Undo:** the Undo button or Ctrl/Cmd+Z (when you're not typing in a field).
 
 ### One topic across several lectures (parts)
@@ -204,7 +210,7 @@ Plain JSON, so you can also read or edit it with code (Python, R…). Version 2:
 ```
 
 - `hidden` lists the schedule columns hidden under View (`wk`, `date`, `day`, `time`, `title`, `loc`, `topics`, or `lp:<column id>`); `compact` and `wrap` are the View layout options; `widths` holds column widths in pixels, keyed the same way.
-- A lecture with `"locked": true` stays on its date when others are reordered; `"kind": "break"` marks a break row (always locked, no number, no topics).
+- A lecture with `"locked": true` stays on its date when others are reordered; `"kind": "break"` marks a break row (always locked, no number, no topics); `"nonum": true` leaves a lecture out of the numbering.
 - Every topic has at least one part. A part with `lectureId: null` is in the topic library.
 - `order` sets the order of cards within a lecture: lower comes first.
 - Field values live in each topic's or lecture's `props`, keyed by the field's `id` (renaming a field keeps its id, so values stay put).
