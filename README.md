@@ -89,6 +89,9 @@ Then choose where to save the new file. A typical new term: open last year's fil
 
 You can also add lectures one at a time with **+ Lecture**. Click a date or title to edit it. **×** deletes a lecture, and its topics go back to the library.
 
+### Topic filter
+If you have a Tag/select topic field (e.g. **Type** with Anatomy, Concept, Embryology…), the bar under the Schedule | Calendar tabs lets you filter by it. Choose the field under **Show topics by**; each of its values becomes a toggle in its color (plus **No type** for topics without a value). Switch values off to hide those topics in the schedule, the calendar and the Topics panel. Each lecture shows "+N hidden" so nothing disappears silently, and **Show all** brings everything back. The filter is saved with the course file. **Export** offers "Apply the topic filter" so a syllabus can leave out hidden topics too, or untick it to export everything.
+
 ### Calendar view
 The **Calendar** tab (next to **Schedule**) shows month grids for the whole term: each lecture's number, title and time on its day, in its row color, with breaks striped and locked lectures marked. Tick **Show topics** to list each lecture's topics in their colors. Click a lecture to jump to its row in the schedule. The calendar is for viewing; make changes on the Schedule tab.
 
@@ -209,7 +212,7 @@ Plain JSON, so you can also read or edit it with code (Python, R…). Version 2:
 }
 ```
 
-- `hidden` lists the schedule columns hidden under View (`wk`, `date`, `day`, `time`, `title`, `loc`, `topics`, or `lp:<column id>`); `compact` and `wrap` are the View layout options; `widths` holds column widths in pixels, keyed the same way.
+- `hidden` lists the schedule columns hidden under View (`wk`, `date`, `day`, `time`, `title`, `loc`, `topics`, or `lp:<column id>`); `compact` and `wrap` are the View layout options; `filter` holds the topic filter (`{"field": "<topic field id>", "hide": ["Embryology"]}`, where `""` means topics with no value); `widths` holds column widths in pixels, keyed the same way.
 - A lecture with `"locked": true` stays on its date when others are reordered; `"kind": "break"` marks a break row (always locked, no number, no topics); `"nonum": true` leaves a lecture out of the numbering.
 - Every topic has at least one part. A part with `lectureId: null` is in the topic library.
 - `order` sets the order of cards within a lecture: lower comes first.

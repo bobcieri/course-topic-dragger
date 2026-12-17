@@ -75,6 +75,7 @@ body.over::after{content:"Drop a .cplan file to open it";position:fixed;inset:12
   <input type="file" id="fileIn" accept=".cplan,.json,application/json" hidden>
 </nav>
 <nav class="tabs viewtabs" role="tablist" aria-label="View"><button role="tab" data-view="sched" aria-selected="true">Schedule</button><button role="tab" data-view="cal" aria-selected="false">Calendar</button></nav>
+<div id="fbar" class="fbar" aria-label="Topic filter"></div>
 <section id="start" aria-label="Start">
   <h2>Open a course</h2>
   <p class="muted">Each course is one <b>.cplan</b> file. Keep them anywhere, such as a Dropbox folder. Nothing is uploaded: the file stays on your computer.</p>
@@ -172,6 +173,12 @@ body.dragging .drop{border-color:var(--line);background:var(--soft)}
 
 <style>
 .viewtabs{padding:0 clamp(16px,3vw,32px);margin:0!important;border-bottom:0!important}
+.fbar{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px clamp(16px,3vw,32px);font-size:14px;border-top:1px solid var(--line)}
+.fbar:empty{display:none}body.nofile .fbar{display:none}
+.fbar label{display:flex;gap:6px;align-items:center;color:var(--mute);font-weight:600}.fbar select{width:auto;padding:5px 8px;font-size:14px}
+.fopt{min-height:32px;padding:3px 10px;font-size:13px;font-weight:600;border:1px solid var(--line);border-left:4px solid var(--c,var(--line))}
+.fopt[aria-pressed=false]{opacity:.45;text-decoration:line-through}.fbar .ghost{min-height:32px;padding:3px 10px;font-size:13px}
+.hidn{font-size:12px;color:var(--mute);align-self:center;padding:0 4px;white-space:nowrap}
 body.nofile .viewtabs,body.nofile #cal{display:none!important}
 #cal{display:none;padding:10px clamp(16px,3vw,32px) 60px;border-top:3px solid var(--ink)}
 body.calview #cal{display:block}body.calview .app{display:none}
@@ -275,10 +282,13 @@ const CN=Object.keys(COLORS);
 const tint=(k,a=.25)=>{const h=COLORS[k];if(!h)return null;const n=parseInt(h.slice(1),16),m=c=>Math.round(255-(255-c)*a);return[m(n>>16),m(n>>8&255),m(n&255)]};
 const hex=rgb=>rgb.map(c=>c.toString(16).padStart(2,'0')).join('').toUpperCase();
 const DEF_T=()=>[{id:'text',name:'Textbook reading',type:'text',card:true},{id:'readings',name:'Other readings',type:'longtext'},{id:'links',name:'Links',type:'links'},{id:'notes',name:'Notes',type:'longtext'}];
-const blank=()=>({course:'',lprops:[],tprops:DEF_T(),rowColorBy:'',hidden:['loc'],compact:false,wrap:false,widths:{}});
+const blank=()=>({course:'',lprops:[],tprops:DEF_T(),rowColorBy:'',hidden:['loc'],compact:false,wrap:false,widths:{},filter:{field:'',hide:[]}});
 const VERSION=2;
 const isBreak=l=>l&&l.kind==='break',isLocked=l=>isBreak(l)||!!(l&&l.locked);
 /* lecture numbers skip breaks */
+/* topic filter: hide topics whose chosen Tag field has a switched-off value ('' = no value) */
+function topicFilter(){const f=S.cfg.filter||{},p=f.field&&S.cfg.tprops.find(x=>x.id===f.field&&x.type==='select');if(!p||!(f.hide||[]).length)return null;
+  const hide=new Set(f.hide);return t=>!hide.has(String(t.props?.[p.id]??''))}
 function lecNums(ls){const m=new Map();let n=0;for(const l of ls)if(!isBreak(l)&&!l.nonum)m.set(l.id,++n);return m}
 const LOCK='<svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><rect x="1" y="6" width="10" height="7.5" rx="1.5" fill="currentColor"/><path d="M3.3 6V4.3a2.7 2.7 0 0 1 5.4 0V6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
 const UNLOCK='<svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><rect x="1" y="6" width="10" height="7.5" rx="1.5" fill="currentColor"/><path d="M3.3 6V4.3a2.7 2.7 0 0 1 5.3-.7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
@@ -349,7 +359,8 @@ function render(force){document.body.classList.toggle('nofile',!F.open);if(!F.op
   if(!force&&busy()){pend=true;return}pend=false;
   const q=$('#search').value.trim().toLowerCase();
   const match=t=>q&&[t.name,...Object.values(t.props||{}),...(t.parts||[]).map(p=>p.note)].join(' ').toLowerCase().includes(q);
-  const ls=lectures(),wk=weekOf(ls),lp=S.cfg.lprops,groups=byLecture();
+  const ls=lectures(),wk=weekOf(ls),lp=S.cfg.lprops,groups=byLecture(),tf=topicFilter(),vis=x=>!tf||tf(x.t);
+  renderFilter();
   rankOf=new Map(ls.map((l,i)=>[l.id,i]));
   const cardF=S.cfg.tprops.filter(p=>p.card);
   const rowP=lp.find(p=>p.id===S.cfg.rowColorBy);
@@ -359,6 +370,7 @@ function render(force){document.body.classList.toggle('nofile',!F.open);if(!F.op
   const chip=({t,p})=>{const sub=[p.note,...cardF.map(f=>{const v=t.props?.[f.id];return f.type==='checkbox'?(v?f.name:''):v})].filter(Boolean).join(' · ');
     const c=COLORS[t.color];
     return`<div class="chip${match(t)?' hit':q?' dim':''}" data-t="${esc(t.id)}" data-p="${esc(p.id)}" tabindex="0"${c?` data-c style="--c:${c}"`:''}><b>${esc(t.name||'Untitled topic')}${esc(partLabel(t,p))}</b>${sub?`<small>${esc(sub)}</small>`:''}</div>`};
+  const cards=id=>{const a=groups.get(id)||[],v=a.filter(vis),n=a.length-v.length;return v.map(chip).join('')+(n?`<small class="hidn" title="Hidden by the topic filter">+${n} hidden</small>`:'')};
   const td=(k,l)=>{switch(k){
     case'wk':return`<td class="wk">${esc(wk(l.date))}</td>`;
     case'date':return`<td class="dt"><input type="date" class="f" data-k="date" value="${esc(l.date)}" aria-label="Date"></td>`;
@@ -366,7 +378,7 @@ function render(force){document.body.classList.toggle('nofile',!F.open);if(!F.op
     case'time':return isBreak(l)?'<td class="tm"></td>':`<td class="tm"><input type="time" class="f" data-k="start" value="${esc(l.start)}" aria-label="Start time"><input type="time" class="f" data-k="end" value="${esc(l.end)}" aria-label="End time"></td>`;
     case'title':return S.cfg.wrap?`<td class="ttl"><textarea class="f" rows="1" data-k="title" placeholder="Lecture title" aria-label="Lecture title">${esc(l.title)}</textarea></td>`:`<td class="ttl"><input class="f" data-k="title" value="${esc(l.title)}" placeholder="Lecture title" aria-label="Lecture title"></td>`;
     case'loc':return`<td class="loc"><input class="f" data-k="loc" value="${esc(l.loc)}" placeholder="Room" aria-label="Location"></td>`;
-    case'topics':return isBreak(l)?`<td class="tp"><small>No class</small></td>`:`<td class="tp"><div class="drop" data-lec="${esc(l.id)}">${(groups.get(l.id)||[]).map(chip).join('')}</div></td>`;
+    case'topics':return isBreak(l)?`<td class="tp"><small>No class</small></td>`:`<td class="tp"><div class="drop" data-lec="${esc(l.id)}">${cards(l.id)}</div></td>`;
     default:{const p=lp.find(x=>'lp:'+x.id===k);return p?`<td class="pc">${cell(p,l.props?.[p.id],'p:'+p.id)}</td>`:'<td></td>'}}};
   const nums=lecNums(ls);
   $('#rows').innerHTML=ls.map((l,i)=>{const rc=COLORS[optColor(rowP,l.props?.[rowP?.id])],brk=isBreak(l),lk=isLocked(l);
@@ -387,15 +399,15 @@ function render(force){document.body.classList.toggle('nofile',!F.open);if(!F.op
     const allChip=t=>{const w=where(t),c=COLORS[t.color],fp=(t.parts||[])[0];
       const sub=[w.length?(w.length>1?'Lectures ':'Lecture ')+w.join(', '):'Unassigned',...cardF.map(f=>{const v=t.props?.[f.id];return f.type==='checkbox'?(v?f.name:''):v})].filter(Boolean).join(' · ');
       return`<div class="chip${match(t)?' hit':''}" data-t="${esc(t.id)}" data-p="${esc(fp?.id||'')}" tabindex="0"${c?` data-c style="--c:${c}"`:''}><b>${esc(t.name||'Untitled topic')}</b><small>${esc(sub)}</small></div>`};
-    const all=topicArr().filter(t=>!q||match(t)).sort((a,b)=>(a.name||'').localeCompare(b.name||'',undefined,{sensitivity:'base'}));
+    const all=topicArr().filter(t=>(!q||match(t))&&(!tf||tf(t))).sort((a,b)=>(a.name||'').localeCompare(b.name||'',undefined,{sensitivity:'base'}));
     lib.innerHTML=all.map(allChip).join('')||`<small style="padding:8px">${q?'No topics match.':'No topics yet.'}</small>`;
     $('#libHint').textContent='All topics, A–Z. Drag one onto a lecture to add it there too; it keeps its other dates. Click a card for its details.';
   }else{
-    const un=unAll.filter(x=>!q||match(x.t));
+    const un=unAll.filter(x=>(!q||match(x.t))&&vis(x));
     lib.innerHTML=un.map(chip).join('')||`<small style="padding:8px">${q?'No unassigned topics match.':'No unassigned topics.'}</small>`;
     $('#libHint').textContent='Unassigned topics. Drag cards onto a lecture row, or back here. Click a card for its details.';
   }
-  $('#libCount').textContent=S.topics.size+' topics · '+unAll.length+' unassigned';
+  {const nh=tf?topicArr().filter(t=>!tf(t)).length:0;$('#libCount').textContent=S.topics.size+' topics · '+unAll.length+' unassigned'+(nh?' · '+nh+' hidden by filter':'')}
   $('#count').textContent=ls.length?ls.length+' lectures':'';
   if(document.activeElement!==$('#course'))$('#course').value=S.cfg.course||'';
   datalists();bindSort();status()}
@@ -544,6 +556,21 @@ function autosize(el){if(fieldSizing)return;(el?[el]:document.querySelectorAll('
 $('#sched').addEventListener('input',e=>{if(e.target.matches('td textarea.f'))autosize(e.target)});
 $('#sched').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&e.target.matches('td textarea.f')){e.preventDefault();e.target.blur()}});
 
+/* ---------- topic filter bar ---------- */
+function renderFilter(){const bar=$('#fbar'),sp=S.cfg.tprops.filter(p=>p.type==='select');if(!sp.length){bar.innerHTML='';return}
+  const f=S.cfg.filter||{field:'',hide:[]},p=sp.find(x=>x.id===f.field),hide=new Set(f.hide||[]);
+  let html=`<label for="fField">Show topics by</label><select id="fField"><option value="">All topics</option>${sp.map(x=>`<option value="${esc(x.id)}" ${x.id===f.field?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`;
+  if(p){const vals=new Set((p.opts||[]).filter(Boolean));let none=false;for(const t of S.topics.values()){const v=t.props?.[p.id];if(v)vals.add(String(v));else none=true}
+    html+=[...vals].map(v=>{const c=COLORS[p.colors?.[v]];return`<button class="fopt" data-fv="${esc(v)}" aria-pressed="${!hide.has(v)}"${c?` style="--c:${c}"`:''}>${esc(v)}</button>`}).join('')
+      +(none?`<button class="fopt" data-fv="" aria-pressed="${!hide.has('')}">No ${esc(p.name.toLowerCase())}</button>`:'')
+      +(hide.size?'<button class="ghost" id="fAll">Show all</button>':'')}
+  bar.innerHTML=html}
+$('#fbar').addEventListener('change',e=>{if(e.target.id!=='fField')return;put('config','main',{...S.cfg,filter:{field:e.target.value,hide:[]}});render(true)});
+$('#fbar').addEventListener('click',e=>{const f=S.cfg.filter||{field:'',hide:[]};
+  if(e.target.closest('#fAll')){put('config','main',{...S.cfg,filter:{...f,hide:[]}});render(true);return}
+  const b=e.target.closest('[data-fv]');if(!b)return;const v=b.dataset.fv,hide=new Set(f.hide||[]);hide.has(v)?hide.delete(v):hide.add(v);
+  put('config','main',{...S.cfg,filter:{...f,hide:[...hide]}});render(true)});
+
 /* ---------- calendar tab ---------- */
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 let view='sched',calTopics=false;try{view=localStorage.getItem('cp-view')==='cal'?'cal':'sched';calTopics=localStorage.getItem('cp-calT')==='1'}catch{}
@@ -553,7 +580,7 @@ function renderCal(){const ls=lectures(),nums=lecNums(ls),groups=byLecture(),box
   const rowP=S.cfg.lprops.find(p=>p.id===S.cfg.rowColorBy),byDate=new Map(),today=ymd(new Date());
   for(const l of dated){if(!byDate.has(l.date))byDate.set(l.date,[]);byDate.get(l.date).push(l)}
   const item=l=>{if(isBreak(l))return`<div class="ce brk">${esc(l.title||'No class')}</div>`;
-    const rc=COLORS[optColor(rowP,l.props?.[rowP?.id])],n=nums.get(l.id),ps=groups.get(l.id)||[];
+    const rc=COLORS[optColor(rowP,l.props?.[rowP?.id])],n=nums.get(l.id),tf=topicFilter(),ps=(groups.get(l.id)||[]).filter(x=>!tf||tf(x.t));
     return`<button class="ce" data-id="${esc(l.id)}"${rc?` style="--rc:${rc}"`:''}>${n?`<b>${n}.</b> `:''}${esc(l.title||'Untitled lecture')}${l.locked?LOCK:''}${l.start?`<small>${esc(ftime(l))}</small>`:''}${calTopics&&ps.length?`<ul>${ps.map(x=>`<li${COLORS[x.t.color]?` style="--c:${COLORS[x.t.color]}"`:''}>${esc((x.t.name||'')+partLabel(x.t,x.p))}</li>`).join('')}</ul>`:''}</button>`};
   const first=pd(dated[0].date),last=pd(dated[dated.length-1].date);let html='';
   for(let m=new Date(first.getFullYear(),first.getMonth(),1);m<=last;m=new Date(m.getFullYear(),m.getMonth()+1,1)){
@@ -711,9 +738,9 @@ function expCols(){return[['n','#'],['wk','Week'],['date','Date'],['day','Day'],
 const lines=a=>a.some(Boolean)?a.map(x=>x||'–').join('\n'):'';
 const pv=(p,v)=>p?.type==='checkbox'?(v?'Yes':''):String(v??'');
 /* returns {rows, fills}: fills[r][c] = [r,g,b] or null */
-function expData(sel){const ls=lectures(),wk=weekOf(ls),groups=byLecture();rankOf=new Map(ls.map((l,i)=>[l.id,i]));
+function expData(sel,useF){const ls=lectures(),wk=weekOf(ls),groups=byLecture(),tf=useF?topicFilter():null;rankOf=new Map(ls.map((l,i)=>[l.id,i]));
   const rowP=S.cfg.lprops.find(p=>p.id===S.cfg.rowColorBy),rows=[],fills=[],nums=lecNums(ls);
-  ls.forEach((l,i)=>{const ps=groups.get(l.id)||[],rowFill=isBreak(l)?tint('grey',.18):tint(optColor(rowP,l.props?.[rowP?.id]),.18);const r=[],f=[];
+  ls.forEach((l,i)=>{const ps=(groups.get(l.id)||[]).filter(x=>!tf||tf(x.t)),rowFill=isBreak(l)?tint('grey',.18):tint(optColor(rowP,l.props?.[rowP?.id]),.18);const r=[],f=[];
     for(const k of sel){let v='',fill=rowFill;
       if(k==='n')v=nums.get(l.id)??'';else if(k==='wk')v=wk(l.date);
       else if(k==='date'){const d=pd(l.date);v=d?MON[d.getMonth()]+' '+d.getDate():''}
@@ -732,20 +759,22 @@ $('#bExport').onclick=()=>{const cols=expCols();let pref={};try{pref=JSON.parse(
   openModal(`<h2>Export</h2><p class="muted">Choose the columns for your syllabus table. Each row is one lecture; topic fields are listed under it, one line per topic.</p>
    <h3>Columns</h3><div class="ticks" id="xc">${cols.map(([k,n])=>`<label><input type="checkbox" value="${esc(k)}" ${on.has(k)?'checked':''}>${esc(n)}</label>`).join('')}</div>
    <h3>Format</h3><div class="ticks" id="xf">${[['xlsx','Excel (.xlsx)'],['pdf','PDF'],['csv','CSV']].map(([v,n])=>`<label><input type="radio" name="xf" value="${v}" ${(pref.fmt||'xlsx')===v?'checked':''}>${n}</label>`).join('')}
-    <label><input type="checkbox" id="xcol" ${pref.color===false?'':'checked'}>Use row and tag colors</label></div>
+    <label><input type="checkbox" id="xcol" ${pref.color===false?'':'checked'}>Use row and tag colors</label>
+    ${topicFilter()?`<label><input type="checkbox" id="xflt" ${pref.flt===false?'':'checked'}>Apply the topic filter (leave out hidden ${esc((S.cfg.filter.hide||[]).map(v=>v||'no value').join(', '))})</label>`:''}</div>
    <div class="grid2" style="margin-top:8px"><label class="f">Title (PDF)<input id="xt" value="${esc((S.cfg.course?S.cfg.course+' ':'')+'Schedule')}"></label>
     <label class="f">Page (PDF)<select id="xo"><option value="landscape">Landscape</option><option value="portrait" ${pref.o==='portrait'?'selected':''}>Portrait</option></select></label></div>
    <h3>Preview</h3><div class="prev" id="xp"></div>
    <div class="row-end"><button data-close class="ghost">Close</button><button id="xCopy" class="ghost">Copy table</button><button id="xGo" class="pri">Download</button></div>`,m=>{
    const sel=()=>[...m.querySelectorAll('#xc input:checked')].map(i=>i.value),fmt=()=>m.querySelector('[name=xf]:checked').value,useC=()=>m.querySelector('#xcol').checked;
    const head=s=>s.map(k=>cols.find(c=>c[0]===k)[1]);
-   const prev=()=>{const s=sel(),{rows,fills}=expData(s),uc=useC();
+   const useF=()=>!!m.querySelector('#xflt')?.checked;
+   const prev=()=>{const s=sel(),{rows,fills}=expData(s,useF()),uc=useC();
      m.querySelector('#xp').innerHTML=s.length?`<table><thead><tr>${head(s).map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r,i)=>`<tr>${r.map((c,j)=>`<td${uc&&fills[i][j]?` style="background:rgb(${fills[i][j].join(',')});color:#111"`:''}>${esc(c)}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${s.length}" class="muted">No lectures yet.</td></tr>`}</tbody></table>`:'<p class="muted" style="padding:10px">Pick at least one column.</p>';
-     try{localStorage.setItem('cp-export',JSON.stringify({sel:s,fmt:fmt(),o:m.querySelector('#xo').value,color:uc}))}catch{}};
+     try{localStorage.setItem('cp-export',JSON.stringify({sel:s,fmt:fmt(),o:m.querySelector('#xo').value,color:uc,flt:m.querySelector('#xflt')?m.querySelector('#xflt').checked:pref.flt}))}catch{}};
    prev();m.addEventListener('change',prev);
    m.querySelector('#xCopy').onclick=async()=>{const s=sel(),q=c=>{c=String(c);return/[\t\n"]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c};
-     const tsv=[head(s),...expData(s).rows].map(r=>r.map(q).join('\t')).join('\n');try{await navigator.clipboard.writeText(tsv);toast('Copied. Paste into Excel, Word or Docs.')}catch{toast('Copy was blocked by the browser.')}};
-   m.querySelector('#xGo').onclick=async e=>{const s=sel();if(!s.length)return toast('Pick at least one column.');const f=fmt(),{rows,fills}=expData(s),hd=head(s),uc=useC(),btn=e.target;
+     const tsv=[head(s),...expData(s,useF()).rows].map(r=>r.map(q).join('\t')).join('\n');try{await navigator.clipboard.writeText(tsv);toast('Copied. Paste into Excel, Word or Docs.')}catch{toast('Copy was blocked by the browser.')}};
+   m.querySelector('#xGo').onclick=async e=>{const s=sel();if(!s.length)return toast('Pick at least one column.');const f=fmt(),{rows,fills}=expData(s,useF()),hd=head(s),uc=useC(),btn=e.target;
      const base=((S.cfg.course||'course')+'_schedule').replace(/[^\w.-]+/g,'_');btn.disabled=true;btn.textContent='Preparing…';
      try{let data;
        if(f==='csv'){const q=c=>{c=String(c);return/[,\n"]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c};data='\ufeff'+[hd,...rows].map(r=>r.map(q).join(',')).join('\r\n')}
@@ -779,7 +808,7 @@ function download(name,data,type='application/octet-stream'){const b=data instan
     .catch(e=>{if(e&&e.code==='declined')return;plainDownload(name,b)});
   plainDownload(name,b)}
 function serialize(){const arr=m=>[...m.entries()].map(([id,x])=>({id,...x}));
-  return{app:'course-planner',version:VERSION,savedAt:new Date().toISOString(),course:S.cfg.course||'',rowColorBy:S.cfg.rowColorBy||'',hidden:S.cfg.hidden||[],compact:!!S.cfg.compact,wrap:!!S.cfg.wrap,widths:S.cfg.widths||{},lprops:S.cfg.lprops,tprops:S.cfg.tprops,lectures:arr(S.lectures),topics:arr(S.topics)}}
+  return{app:'course-planner',version:VERSION,savedAt:new Date().toISOString(),course:S.cfg.course||'',rowColorBy:S.cfg.rowColorBy||'',hidden:S.cfg.hidden||[],compact:!!S.cfg.compact,wrap:!!S.cfg.wrap,widths:S.cfg.widths||{},filter:S.cfg.filter||{field:'',hide:[]},lprops:S.cfg.lprops,tprops:S.cfg.tprops,lectures:arr(S.lectures),topics:arr(S.topics)}}
 /* upgrade older files: v1 had fixed topic fields and one lecture per topic */
 function migrate(o){o=clone(o);
   if((o.version||1)<2){const have=new Set((o.tprops||[]).map(p=>p.id));o.tprops=[...DEF_T().filter(p=>!have.has(p.id)),...(o.tprops||[])];
@@ -793,7 +822,7 @@ function load(o,name,handle){
   if((o.version||1)>VERSION)toast('This file was made by a newer version of the planner. Some details may not show.',5000);
   o=migrate(o);
   const map=a=>new Map(a.filter(x=>x&&x.id).map(({id,...r})=>[String(id),r]));
-  S.cfg={course:o.course||'',rowColorBy:o.rowColorBy||'',hidden:Array.isArray(o.hidden)?o.hidden:['loc'],compact:!!o.compact,wrap:!!o.wrap,widths:o.widths&&typeof o.widths==='object'?o.widths:{},lprops:Array.isArray(o.lprops)?o.lprops:[],tprops:Array.isArray(o.tprops)?o.tprops:[]};
+  S.cfg={course:o.course||'',rowColorBy:o.rowColorBy||'',hidden:Array.isArray(o.hidden)?o.hidden:['loc'],compact:!!o.compact,wrap:!!o.wrap,widths:o.widths&&typeof o.widths==='object'?o.widths:{},filter:o.filter&&typeof o.filter==='object'?{field:String(o.filter.field||''),hide:Array.isArray(o.filter.hide)?o.filter.hide.map(String):[]}:{field:'',hide:[]},lprops:Array.isArray(o.lprops)?o.lprops:[],tprops:Array.isArray(o.tprops)?o.tprops:[]};
   S.lectures=map(o.lectures);S.topics=map(o.topics);U=[];
   Object.assign(F,{open:true,handle:handle||null,name:name||'',rid:null,dirty:false});closeDrawer();closeModal();render(true);saveDraft()}
 const fname=()=>(F.name||((S.cfg.course||'course').replace(/[^\w.\- ]+/g,'_')+'.cplan'));
@@ -863,7 +892,7 @@ function newCourse(){const hasLib=F.open&&S.topics.size;
    <div class="row-end"><button data-close class="ghost">Cancel</button><button id="ncGo" class="pri">Create</button></div>`,m=>{
    m.querySelector('#ncGo').onclick=async()=>{const code=m.querySelector('#nc').value.trim(),copy=m.querySelector('[name=nf]:checked').value==='copy';
      if(!await confirmDiscard())return;
-     const o={app:'course-planner',version:VERSION,course:code,rowColorBy:copy?S.cfg.rowColorBy||'':'',hidden:copy?clone(S.cfg.hidden||[]):['loc'],compact:copy?!!S.cfg.compact:false,wrap:copy?!!S.cfg.wrap:false,widths:copy?clone(S.cfg.widths||{}):{},lprops:copy?clone(S.cfg.lprops):[],tprops:copy?clone(S.cfg.tprops):DEF_T(),lectures:[],
+     const o={app:'course-planner',version:VERSION,course:code,rowColorBy:copy?S.cfg.rowColorBy||'':'',hidden:copy?clone(S.cfg.hidden||[]):['loc'],compact:copy?!!S.cfg.compact:false,wrap:copy?!!S.cfg.wrap:false,filter:copy?clone(S.cfg.filter||{field:'',hide:[]}):{field:'',hide:[]},widths:copy?clone(S.cfg.widths||{}):{},lprops:copy?clone(S.cfg.lprops):[],tprops:copy?clone(S.cfg.tprops):DEF_T(),lectures:[],
        topics:copy?serialize().topics.map(t=>({...t,parts:t.parts.map(p=>({...p,lectureId:null}))})):[]};
      load(o,'',null);F.dirty=true;status();save(true)}})}
 $('#fOpen').onclick=$('#sOpen').onclick=openFile;
