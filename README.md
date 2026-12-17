@@ -79,6 +79,8 @@ Then choose where to save the new file. A typical new term: open last year's fil
   - **Google Calendar:** Settings → Import & export → Export. **Apple Calendar:** File → Export.
 - **Weekly pattern.** Enter the first day, last day, meeting days and times. Delete holidays afterwards.
 
+**Reorder lectures:** drag the handle (⋮⋮) next to a lecture's number to move that lecture's title, topics and column values to another date. The dates, times and locations stay in place, and the lectures in between shift by one. Undo reverses it.
+
 You can also add lectures one at a time with **+ Lecture**. Click a date or title to edit it. **×** deletes a lecture, and its topics go back to the library.
 
 ### Topics

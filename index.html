@@ -89,7 +89,9 @@ body.over::after{content:"Drop a .cplan file to open it";position:fixed;inset:12
 table{border-collapse:collapse;width:100%}
 th{font-size:13px;font-weight:700;text-align:left;padding:10px 8px;border-bottom:1px solid var(--ink);white-space:nowrap;color:var(--mute)}
 td{border-bottom:1px solid var(--line);padding:8px;vertical-align:top}
-td.n{font-stretch:112%;font-weight:800;font-size:28px;line-height:1;padding:12px 8px 8px clamp(16px,3vw,32px);width:1%}
+td.n{font-stretch:112%;font-weight:800;font-size:28px;line-height:1;padding:12px 8px 8px clamp(8px,2vw,24px);width:1%;white-space:nowrap}
+.grip{display:inline-block;cursor:grab;color:var(--mute);padding:4px 8px 4px 2px;vertical-align:4px;opacity:.45;touch-action:none}tr:hover .grip{opacity:1}
+tr.sortable-ghost td{background:var(--soft)}
 td.wk{font-size:13px;color:var(--mute);padding-top:14px;width:1%}
 td input{border-color:transparent;padding:6px 6px;background:transparent}
 td input:hover{border-color:var(--line)}
@@ -234,6 +236,7 @@ const hex=rgb=>rgb.map(c=>c.toString(16).padStart(2,'0')).join('').toUpperCase()
 const DEF_T=()=>[{id:'text',name:'Textbook reading',type:'text',card:true},{id:'readings',name:'Other readings',type:'longtext'},{id:'links',name:'Links',type:'links'},{id:'notes',name:'Notes',type:'longtext'}];
 const blank=()=>({course:'',lprops:[],tprops:DEF_T(),rowColorBy:'',hidden:['loc'],compact:false});
 const VERSION=2;
+const GRIP='<svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true"><g fill="currentColor"><circle cx="2" cy="3" r="1.5"/><circle cx="8" cy="3" r="1.5"/><circle cx="2" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="2" cy="13" r="1.5"/><circle cx="8" cy="13" r="1.5"/></g></svg>';
 
 const S={cfg:blank(),lectures:new Map(),topics:new Map()};
 const F={open:false,handle:null,name:'',rid:null,dirty:false,saving:false};
@@ -319,7 +322,7 @@ function render(force){document.body.classList.toggle('nofile',!F.open);if(!F.op
     case'topics':return`<td class="tp"><div class="drop" data-lec="${esc(l.id)}">${(groups.get(l.id)||[]).map(chip).join('')}</div></td>`;
     default:{const p=lp.find(x=>'lp:'+x.id===k);return p?`<td class="pc">${cell(p,l.props?.[p.id],'p:'+p.id)}</td>`:'<td></td>'}}};
   $('#rows').innerHTML=ls.map((l,i)=>{const rc=COLORS[optColor(rowP,l.props?.[rowP?.id])];return`<tr data-id="${esc(l.id)}"${rc?` class="rc" style="--rc:${rc}"`:''}>
-    <td class="n">${i+1}</td>${vcols.map(([k])=>td(k,l)).join('')}
+    <td class="n"><span class="grip" title="Drag to move this lecture's title and topics to another date">${GRIP}</span>${i+1}</td>${vcols.map(([k])=>td(k,l)).join('')}
     <td class="act"><button class="x" data-act="dellec" aria-label="Delete lecture ${i+1}">×</button></td></tr>`}).join('');
   $('#emptyMsg').innerHTML=!ls.length?`<div class="empty"><h2>Start with your lecture dates</h2><p class="muted">Import them from a calendar file (Outlook, Google or Apple Calendar), generate a weekly pattern, or add lectures one at a time. Then add topics on the right and drag them onto lectures.</p><button class="pri" data-act="import">Import dates</button></div>`:'';
   const unAll=groups.get('')||[],un=unAll.filter(x=>!q||match(x.t));
@@ -341,7 +344,17 @@ function bindSort(){sorts.forEach(s=>s.destroy());sorts=[];if(!window.Sortable)r
       const order=a!=null&&b!=null?(a+b)/2:a!=null?a+1024:b!=null?b-1024:1024;
       if(e.pullMode==='clone'&&e.from!==e.to){putTopic(tid,n=>n.parts.push({id:uid('p'),lectureId:lec,order,note:''}));toast('Added another part of “'+(t.name||'topic')+'”')}
       else putTopic(tid,n=>{const p=n.parts.find(x=>x.id===pid);if(p){p.lectureId=lec;p.order=order}});
-      setTimeout(()=>{render(true);if(openId===tid)openDrawer(tid)},80)}})))}
+      setTimeout(()=>{render(true);if(openId===tid)openDrawer(tid)},80)}})));
+  /* drag a whole lecture's content (title, topics, columns) to another date; dates, times and rooms stay put */
+  const tb=$('#rows');
+  sorts.push(Sortable.create(tb,{group:'rows',handle:'.grip',draggable:'tr[data-id]',animation:150,delay:160,delayOnTouchOnly:true,
+    onStart(){dragging=true},
+    onEnd(e){dragging=false;if(e.oldIndex===e.newIndex){render(true);return}
+      const slots=lectures().map(l=>({date:l.date,start:l.start||'',end:l.end||'',loc:l.loc||''}));
+      const ids=[...tb.querySelectorAll('tr[data-id]')].map(r=>r.dataset.id),g=group();
+      ids.forEach((id,i)=>{const l=S.lectures.get(id),s=slots[i];if(!l||!s)return;
+        if(l.date!==s.date||(l.start||'')!==s.start||(l.end||'')!==s.end||(l.loc||'')!==s.loc)put('lectures',id,{...l,...s},g)});
+      setTimeout(()=>render(true),80);toast('Lecture moved. Dates and times stayed in place. Undo reverses it.')}}))}
 
 /* ---------- events: schedule ---------- */
 $('#sched').addEventListener('change',e=>{const el=e.target;if(!el.classList.contains('f'))return;
