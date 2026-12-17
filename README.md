@@ -101,7 +101,13 @@ Each card is one *part* of a topic, so drag and drop still works normally.
 - **Duplicate topic** makes an independent copy instead, with its own fields.
 
 ### View: show or hide columns
-**View** lets you show or hide any schedule column except #: Week, Date, Day, Time, Title, Location, your own columns, and Topics. **Compact rows** tightens the spacing and shows only topic names on the cards, so more lectures fit on screen. View settings are saved with each course file and don't affect the export. Time and Location can be edited right in the table.
+**View** lets you show or hide any schedule column except #: Week, Date, Day, Time, Title, Location, your own columns, and Topics. **Compact rows** tightens the spacing and shows only topic names on the cards, so more lectures fit on screen. **Wrap text** lets the Title and text columns wrap onto several lines instead of cutting off (press Enter to finish editing a cell).
+
+**Column widths:** drag the right edge of any column header to resize that column; double-click the edge to reset it, or use **Reset all column widths** under View.
+
+View settings (hidden columns, compact rows, wrapping and widths) are saved with each course file and don't affect the export.
+
+On wider screens the **Topics panel stays in view** as you scroll down the schedule, so you can add topics or drag them onto any lecture without scrolling back up. Time and Location can be edited right in the table.
 
 ### Columns & fields
 **Columns & fields** (in the header, or "+ Add or edit fields" in any topic panel) works like Notion properties, for lecture columns (shown in the schedule) and topic fields (shown in the topic panel).
@@ -167,6 +173,8 @@ Plain JSON, so you can also read or edit it with code (Python, R…). Version 2:
   "rowColorBy": "ptype",
   "hidden": ["day", "loc"],
   "compact": false,
+  "wrap": true,
+  "widths": { "title": 260, "topics": 320 },
   "lprops": [
     { "id": "ptype", "name": "Session", "type": "select",
       "opts": ["Lecture", "Exam"], "colors": { "Exam": "red" } }
@@ -191,7 +199,7 @@ Plain JSON, so you can also read or edit it with code (Python, R…). Version 2:
 }
 ```
 
-- `hidden` lists the schedule columns hidden under View (`wk`, `date`, `day`, `time`, `title`, `loc`, `topics`, or `lp:<column id>`); `compact` is the Compact rows setting.
+- `hidden` lists the schedule columns hidden under View (`wk`, `date`, `day`, `time`, `title`, `loc`, `topics`, or `lp:<column id>`); `compact` and `wrap` are the View layout options; `widths` holds column widths in pixels, keyed the same way.
 - Every topic has at least one part. A part with `lectureId: null` is in the topic library.
 - `order` sets the order of cards within a lecture: lower comes first.
 - Field values live in each topic's or lecture's `props`, keyed by the field's `id` (renaming a field keeps its id, so values stay put).
